@@ -2,7 +2,7 @@
 
 An end-to-end scRNA-seq analysis in R/Seurat of human bone marrow and CD34+ hematopoietic progenitor cells: quality control, doublet removal, batch correction, clustering, cell-type annotation, differential expression, pathway enrichment, trajectory inference, and cell-cell communication analysis.
 
-**[View the full rendered analysis notebook →](analysis/report.html)**
+**[View the full rendered analysis notebook →](https://mobashirrahman.github.io/scrna-seq-bone-marrow-analysis/analysis/report.html)**
 
 ## Overview
 
@@ -59,7 +59,7 @@ UMAP of all four samples after Seurat's anchor-based integration, colored by uns
 **Cell-type annotation**
 <img src="figures/03_umap_manual_celltypes.png" alt="UMAP colored by manually assigned cell type">
 
-Final manual cell-type annotation, based on differential expression plus canonical marker genes (Table 2 of the assignment brief).
+Final manual cell-type annotation, based on differential expression plus a panel of canonical lineage marker genes.
 
 </td>
 <td width="50%">
@@ -116,11 +116,9 @@ Volcano plot for B cells vs. T cells — thousands of genes pass the significanc
 ```
 ├── analysis/
 │   ├── scrna_seq_analysis.Rmd   # full annotated analysis source
-│   ├── report.html              # rendered notebook (Git LFS) — start here
+│   ├── report.html              # rendered notebook — start here
 │   └── sessionInfo.txt          # exact R + package versions used
 ├── data/                        # input Seurat objects + celldex reference (Git LFS)
-├── docs/
-│   └── assignment-brief.pdf     # original project brief this analysis addresses
 ├── envs/
 │   ├── environment.yml          # primary conda environment spec
 │   └── environment.lock.yaml    # exact resolved package versions (linux-64)
@@ -132,7 +130,7 @@ Volcano plot for B cells vs. T cells — thousands of genes pass the significanc
 ```bash
 git clone <this-repo>
 cd scrna-seq-bone-marrow-analysis
-git lfs pull                      # fetch data/*.rds, analysis/report.html
+git lfs pull                      # fetch the data/*.rds inputs
 
 conda env create -f envs/environment.yml
 conda activate single-cell
@@ -153,7 +151,7 @@ Rscript -e 'rmarkdown::render("analysis/scrna_seq_analysis.Rmd")'
 
 ## Background
 
-This analysis was originally developed as a project for the *Single Cell Bioinformatics* course at Saarland University, addressing the brief in [`docs/assignment-brief.pdf`](docs/assignment-brief.pdf); it has since been reorganized and documented for standalone presentation.
+This analysis was originally developed as a project for the *Single Cell Bioinformatics* course at Saarland University; it has since been reorganized and documented for standalone presentation.
 
 ## License
 

@@ -6,7 +6,7 @@ channels:
   - bu_cnio 
   - r 
 dependencies: 
-  - r-base>= 4.0.0
+  - r-base>=4.0.0
   - r-seurat=4.0.1 
   - r-doubletfinder
   - r-monocle3

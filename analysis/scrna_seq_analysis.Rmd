@@ -80,7 +80,7 @@ library(knitr)
 })
 ```
 
-# Week 1
+# Part 1 — Data Loading & Metadata
 
 # 1. Loading the Data
 
@@ -205,7 +205,7 @@ seurat_list <- list(
 
 **Sex**: Biological sexual identity of the origin human subject.
 
-# Week 2
+# Part 2 — Preprocessing, Batch Correction & Clustering
 
 # 4. Preprocessing
 
@@ -1188,7 +1188,7 @@ To demonstrate the effect of each parameter, we could create additional visualiz
 ## 5.2.2. Keeping Results for Subsequent Tasks
 The results of the dimensionality reduction and clustering are stored in the Seurat objects (merged_seurat_batch_corrected and merged_seurat_no_batch). These objects retain the PCA, UMAP embeddings, and cluster assignments, which will be used for downstream analyses such as marker gene identification and differential expression.
 
-# Week 3
+# Part 3 — Cell-Type Annotation, Differential Expression & Pathways
 
 # 6. Cell Type Annotation
 
@@ -2062,7 +2062,7 @@ The interactions is crucial in conditions like allergies or asthma, where both n
  
 
 
-# Week 4
+# Part 4 — Trajectory & Cell-Cell Communication
 
 # 9. Trajectory Analysis
 
