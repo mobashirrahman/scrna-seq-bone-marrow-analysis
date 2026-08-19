@@ -120,8 +120,9 @@ Volcano plot for B cells vs. T cells — thousands of genes pass the significanc
 │   └── sessionInfo.txt          # exact R + package versions used
 ├── data/                        # input Seurat objects + celldex reference (Git LFS)
 ├── envs/
-│   ├── environment.yml          # primary conda environment spec
-│   └── environment.lock.yaml    # exact resolved package versions (linux-64)
+│   ├── environment.yml          # loose conda spec
+│   ├── environment.lock.yaml    # pinned conda packages (linux-64)
+│   └── r-packages-verified.csv  # manifest of a known-working environment
 └── figures/                     # figures used in this README
 ```
 
@@ -132,12 +133,36 @@ git clone <this-repo>
 cd scrna-seq-bone-marrow-analysis
 git lfs pull                      # fetch the data/*.rds inputs
 
-conda env create -f envs/environment.yml
+conda env create -f envs/environment.lock.yaml -n single-cell
 conda activate single-cell
-
-# CellChat isn't on conda-forge/bioconda — install from source:
-Rscript -e 'devtools::install_github("sqjin/CellChat")'
 ```
+
+The conda spec pins R 4.0.5, Seurat 4.0.1 and Matrix 1.4-1, but leaves several
+transitive dependencies unpinned — and their current versions no longer work on
+R 4.0.5. Three groups need explicit pins:
+
+```r
+# spatstat satellites must match spatstat.core 2.4-4 (2022 generation);
+# newer geom moved `integral` to spatstat.univar, which breaks Seurat's load.
+remotes::install_version("spatstat.utils",  "2.3-1", dependencies = FALSE)
+remotes::install_version("spatstat.data",   "2.2-0", dependencies = FALSE)
+remotes::install_version("spatstat.sparse", "2.1-1", dependencies = FALSE)
+remotes::install_version("spatstat.geom",   "2.4-0", dependencies = FALSE)
+remotes::install_version("spatstat.random", "2.2-0", dependencies = FALSE)
+
+# statnet family: later releases use R 4.1 lambda syntax that R 4.0.5 cannot parse.
+remotes::install_version("statnet.common", "4.5.0",  dependencies = FALSE)
+remotes::install_version("network",        "1.17.1", dependencies = FALSE)
+remotes::install_version("sna",            "2.6",    dependencies = FALSE)
+remotes::install_version("ggnetwork",      "0.5.10", dependencies = FALSE)
+
+# CellChat is not on conda-forge/bioconda.
+install.packages("cleanrmd")
+remotes::install_github("sqjin/CellChat", upgrade = "never", dependencies = FALSE)
+```
+
+The complete 384-package manifest of a verified-working environment is in
+[`envs/r-packages-verified.csv`](envs/r-packages-verified.csv).
 
 Then knit `analysis/scrna_seq_analysis.Rmd` in RStudio, or from the command line:
 
