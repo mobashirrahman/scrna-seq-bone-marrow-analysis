@@ -1,0 +1,2593 @@
+---
+title: "Single-Cell RNA-seq Analysis of Human Bone Marrow"
+warning: false
+output:
+  cleanrmd::html_document_clean:
+    theme: water
+    mathjax: default
+    use_fontawesome: true
+    toc: true
+    toc_depth: 3
+    toc_float: true
+    code_folding: hide
+---
+
+# About
+
+**Author:** Md Mobashir Rahman
+
+This notebook analyzes four human bone marrow scRNA-seq samples (Granja et al. 2019) end-to-end: QC and filtering, doublet removal, normalization, batch correction, dimensionality reduction and clustering, automatic and manual cell-type annotation, differential expression, pathway enrichment, trajectory analysis, and cell-cell communication. It originated as a project for the Single Cell Bioinformatics course at Saarland University and has since been cleaned up for portfolio presentation. See the repository [README](../README.md) for a narrative summary and key figures.
+
+**Acknowledgement:** Modern GPT tools (ChatGPT, Perplexity AI and GitHub Copilot) were frequently used to explore strategies, troubleshoot code, and as a replacement for search engines.
+
+```{r setup}
+knitr::opts_chunk$set(
+  message = FALSE,
+  warning = FALSE,
+  fig.dpi = 300
+)
+
+# Set a global seed for reproducibility
+set.seed(1234)
+```
+
+```{r, eval=FALSE, echo=FALSE, warning=FALSE, include = FALSE}
+# Install/Load libraries not available (or not working) via the conda environment
+options(repos = c(CRAN = "https://cloud.r-project.org"))
+
+if (!require("devtools", quietly = TRUE)) {
+  install.packages("devtools")
+}
+
+if (!require("spatstat.core", quietly = TRUE)) {
+  install.packages("spatstat.core")
+}
+
+library("devtools")
+if (!requireNamespace("CellChat", quietly = TRUE)) {
+  devtools::install_github("sqjin/CellChat")
+}
+
+if (!require("BiocManager", quietly = TRUE)) {
+  install.packages("BiocManager")
+}
+
+if (!requireNamespace("SingleR", quietly = TRUE)) {
+  BiocManager::install("SingleR")
+}
+
+library("spatstat.core")
+library("CellChat")
+library("SingleR")
+```
+
+```{r}
+# Check all required libraries are installed
+suppressPackageStartupMessages({
+library(dplyr)
+library(spatstat.core)
+library(Seurat)
+library(patchwork)
+library(DoubletFinder)
+library(SingleR)
+library(enrichR)
+library(CellChat)
+library(SingleCellExperiment)
+library(SeuratWrappers)
+library(monocle3)
+library(celldex)
+library(knitr)
+})
+```
+
+# Week 1
+
+# 1. Loading the Data
+
+We will load the expression matrices from the dataset and construct a Seurat object. We will need to load two files: one
+containing data on Bone Marrow Mononuclear Cells (BMMC) and the other on CD34+ Enriched Bone Marrow
+Cells (CD34).
+
+
+```{r}
+# Load the .rds files
+
+# Bone Marrow Mononuclear Cells (BMMC)
+bmmc_d1t1 <- readRDS("GSM4138872_scRNA_BMMC_D1T1.rds")
+bmmc_d1t2 <- readRDS("GSM4138873_scRNA_BMMC_D1T2.rds")
+
+# CD34+ Enriched Bone Marrow Cells (CD34)
+cd34_d2t1 <- readRDS("GSM4138874_scRNA_CD34_D2T1.rds")
+cd34_d3t1 <- readRDS("GSM4138875_scRNA_CD34_D3T1.rds")
+```
+
+
+# 2. Create the sample sheet
+
+We will label each sample with the corresponding metadata from the table 1 provided in the assignment sheet.
+
+```{r}
+# Define the sample metadata based on Table 1
+metadata <- data.frame(
+  Sample = c("BMMC_D1T1", "BMMC_D1T2", "CD34_D2T1", "CD34_D3T1"),
+  Donor = c("D1", "D1", "D2", "D3"),
+  Replicate = c("T1", "T2", "T1", "T1"),
+  Sex = c("F", "F", "M", "F"),
+  row.names = c("BMMC_D1T1", "BMMC_D1T2", "CD34_D2T1", "CD34_D3T1")
+)
+```
+
+
+# 3. Add meta-data
+
+
+```{r}
+# Create Seurat objects with metadata added
+bmmc_d1t1_seurat <- CreateSeuratObject(counts = bmmc_d1t1, project = "BMMC_D1T1")
+bmmc_d1t1_seurat@meta.data$Sample <- "BMMC_D1T1"
+bmmc_d1t1_seurat@meta.data$Donor <- "D1"
+bmmc_d1t1_seurat@meta.data$Replicate <- "T1"
+bmmc_d1t1_seurat@meta.data$Sex <- "F"
+
+bmmc_d1t2_seurat <- CreateSeuratObject(counts = bmmc_d1t2, project = "BMMC_D1T2")
+bmmc_d1t2_seurat@meta.data$Sample <- "BMMC_D1T2"
+bmmc_d1t2_seurat@meta.data$Donor <- "D1"
+bmmc_d1t2_seurat@meta.data$Replicate <- "T2"
+bmmc_d1t2_seurat@meta.data$Sex <- "F"
+
+cd34_d2t1_seurat <- CreateSeuratObject(counts = cd34_d2t1, project = "CD34_D2T1")
+cd34_d2t1_seurat@meta.data$Sample <- "CD34_D2T1"
+cd34_d2t1_seurat@meta.data$Donor <- "D2"
+cd34_d2t1_seurat@meta.data$Replicate <- "T1"
+cd34_d2t1_seurat@meta.data$Sex <- "M"
+
+cd34_d3t1_seurat <- CreateSeuratObject(counts = cd34_d3t1, project = "CD34_D3T1")
+cd34_d3t1_seurat@meta.data$Sample <- "CD34_D3T1"
+cd34_d3t1_seurat@meta.data$Donor <- "D3"
+cd34_d3t1_seurat@meta.data$Replicate <- "T1"
+cd34_d3t1_seurat@meta.data$Sex <- "F"
+```
+
+
+For each sample, we report the following information:
+
+## 3.1. How many cells are in each sample?
+
+## 3.2. How many genes are in the expression matrices?
+
+
+```{r}
+# Function to extract and print required information 
+report_sample_info <- function(seurat_object, sample_name) {
+  cat(sample_name, ":\n")
+  
+  # 1. Report the number of cells
+  num_cells <- ncol(seurat_object)
+  cat("Number of cells in the sample:", num_cells, "\n")
+  
+  # 2. Report the number of genes
+  num_genes <- nrow(seurat_object)
+  cat("Number of genes in the sample:", num_genes, "\n")
+  
+}
+
+# Report information for each sample
+report_sample_info(bmmc_d1t1_seurat, "BMMC_D1T1")
+report_sample_info(bmmc_d1t2_seurat, "BMMC_D1T2")
+report_sample_info(cd34_d2t1_seurat, "CD34_D2T1")
+report_sample_info(cd34_d3t1_seurat, "CD34_D3T1")
+```
+```{r}
+# Creating a named list of Seurat objects
+seurat_list <- list(
+  bmmc_d1t1_seurat = bmmc_d1t1_seurat,
+  bmmc_d1t2_seurat = bmmc_d1t2_seurat,
+  cd34_d2t1_seurat = cd34_d2t1_seurat,
+  cd34_d3t1_seurat = cd34_d3t1_seurat
+)
+```
+
+## 3.3. What information is now part of the meta-data of the objects?
+
+**Column name present in the metadata of all samples:**
+
+**orig.ident**: this often contains the sample identity if known, in our case, we know the identity of the samples.
+
+**nCount_RNA**: Number of UMIs per cell.
+
+**nFeature_RNA**: number of genes detected per cell.
+
+**Sample**: Sample names comprising of cell type, donor ID and replicate ID.
+
+**Donor**: The Donor column identifies the individual source of the sample (e.g., D1, D2, D3).
+
+**Replicate**: The Replicate column (e.g., T1, T2) indicates separate samples collected from the same donor. For example: BMMC_D1T1 and BMMC_D1T2 both come from the same donor (D1), but are labeled as T1 and T2, indicating they are separate replicates.
+
+**Sex**: Biological sexual identity of the origin human subject.
+
+# Week 2
+
+# 4. Preprocessing
+
+## 4.1 Preprocessing
+
+### 4.1.1. Correct order of preprocessing steps:
+
+1. **Filtering** is the initial step to remove low-quality cells and genes from each dataset. This ensures that only high-quality data is used for downstream analyses.
+
+2. **Normalization** adjusts for technical variations such as differences in sequencing depth between cells, making the gene expression levels comparable across all cells.
+
+3. **Feature Selection** identifies the most variable genes across the dataset, which are most informative for downstream analyses like dimensionality reduction and clustering.
+
+4. **Doublet Removal** is performed after normalization and feature selection because tools like DoubletFinder require normalized data and principal component analysis (PCA) results to accurately detect doublets. (as documented in its [Github](https://github.com/chris-mcginnis-ucsf/DoubletFinder?tab=readme-ov-file#example-code-for-real-world-applications) docuementation).
+
+5. **Batch Correction/Merging**
+
+6. **Re-feature Selection**
+
+7. **Re-scaling**
+
+Then proceed to dimensionality reduction.
+
+
+## 4.1.2 Steps Before and After Merging (Task 4.2):
+
+After removing doublet (running doubletfinder on individual samples separatedly), we merged the individual samples.
+
+## 4.1.3. Performing preprocessing on the data
+
+### 4.1.3.1. Filtering
+
+Before filtering, lets get some QC Metrics.
+
+#### 4.1.3.1.1. QC Metrics
+
+
+```{r}
+# Merging the dataset to get the QC metrics.
+
+merged_seurat <- merge(
+  x = bmmc_d1t1_seurat,
+  y = list(bmmc_d1t2_seurat, cd34_d2t1_seurat, cd34_d3t1_seurat),
+  add.cell.ids = c("bmmc_d1t1", "bmmc_d1t2", "cd34_d2t1", "cd34_d3t1"),
+  project = "SCB-DS1"
+)
+
+```
+
+```{r}
+# Loop over each Seurat object
+for (name in names(seurat_list)) {
+  seurat_object <- seurat_list[[name]]
+  
+  # Calculate log10GenesPerUMI
+  seurat_object$log10GenesPerUMI <- log10(seurat_object$nFeature_RNA) / log10(seurat_object$nCount_RNA)
+  
+  # Calculate percent.mt using the PercentageFeatureSet function
+  seurat_object[["percent.mt"]] <- PercentageFeatureSet(object = seurat_object, pattern = "^MT-|^mt-|^mt:|^Mito-")
+  
+  # Calculate mitoRatio
+  seurat_object$mitoRatio <- seurat_object$percent.mt / 100
+  
+  # Save the modified object back to the list
+  seurat_list[[name]] <- seurat_object
+}
+
+# The seurat_list now contains Seurat objects with the new attributes added.
+
+```
+
+
+### Mitochondrial Content
+
+```{r}
+grep("^MT-|^mt-|^mt:|^Mito-", rownames(merged_seurat), value = TRUE)
+```
+
+#### Troubleshooting Missing Mitochondrial Sequences
+
+After testing multiple patterns (e.g., `^MT-`, `^mt-`, `^mt:`, `^Mito-`), we found no trace of mitochondrial sequences in our dataset. Here are possible reasons and steps to troubleshoot:
+
+1. **Dataset-Specific Naming Convention**
+
+2. **Lack of Mitochondrial Genes in the Dataset**
+   - In some cases, mitochondrial genes might not be included in the dataset, possibly due to upstream filtering. 
+
+3. **Custom or Non-Standard Gene Annotation**
+   - The dataset might use a custom annotation, such as gene IDs rather than standard symbols.
+   
+4. **Low or No Mitochondrial Gene Expression**
+   - Mitochondrial gene expression might be low or absent, especially if sequencing depth is low or if certain cell types rely on glycolysis rather than mitochondrial respiration.
+   
+5. **Pattern Matching Issue**
+Unexpected formatting in gene names (e.g., trailing spaces) may interfere with pattern matching.
+
+6. **Dataset-Specific Filtering of Low-Expression Genes**
+
+Some datasets exclude genes with low expression. If mitochondrial genes are filtered out, they will not be present.
+   
+
+We will assume there are no mitochondrial sequences are not available, as there is not other documentations are available for the dataset.
+
+Otherwise, the above code would have been used to find mitochondrial gene percentage and mitoratio. But for our project, mitochondrial filtering will not be necessary.
+
+
+
+
+#### 4.1.3.1.2. Cell Counts
+
+
+```{r}
+# View the distribution of cell counts
+table(merged_seurat$Sample) %>%
+    barplot(main="Cell Counts per Sample",
+            xlab="Sample", ylab="Cell Count", col="steelblue", las=2)
+```
+
+
+#### 4.1.3.1.2.  UMI Counts per Cell
+
+
+```{r}
+# Visualize the distribution of UMI counts per cell using orig.ident_mod
+VlnPlot(merged_seurat, features = "nCount_RNA", group.by = "Sample", pt.size = 0.1) +
+    ggtitle("UMI Counts per Cell") +
+    ylab("UMI Count") +
+    theme_minimal()
+```
+
+**Observation:** Based on this violin plot of UMI counts per cell, it looks like the majority of cells have UMI counts clustered below 5,000 (except for CD34_D2T1). However, there are also cells with UMI counts exceeding 7,500 or even 10,000, which might represent high-expressing or possibly doublet cells. 
+
+#### 4.1.3.1.3. Genes Detected per Cell
+
+```{r}
+# Visualize the distribution of genes detected per cell using orig.ident_mod
+VlnPlot(merged_seurat, features = "nFeature_RNA", group.by = "Sample", pt.size = 0.1) +
+    ggtitle("Genes Detected per Cell") +
+    ylab("Gene Count") +
+    theme_minimal()
+```
+
+Most cells have gene counts around 1,000 to 2,500, with a few outliers reaching above 3,500 or even 4,000. However, we have to be careful of CD34_D2T1 sample which shows more distributed pattern.
+
+#### 4.1.3.1.4. UMIs vs. Genes Detected
+
+
+```{r}
+# Scatter plot of UMIs vs. genes detected per cell using orig.ident_mod
+FeatureScatter(merged_seurat, feature1 = "nCount_RNA", feature2 = "nFeature_RNA", group.by = "Sample") +
+    ggtitle("UMIs vs. Genes Detected") +
+    xlab("UMI Count") +
+    ylab("Gene Count") +
+    theme_minimal()
+```
+
+This scatter plot of UMIs vs. genes detected per cell shows a strong positive correlation between UMI counts and the number of genes detected, which is typical in high-quality single-cell RNA-seq data. 
+
+
+### 4.1.4. Choosing Cut-off parameters
+
+We have used the following MAD based method for filtering our dataset previously. The stringent filtration resulted in loss of marker data and subsequent failure of manually annotating the cell types where we only obtained four cell types. We will keep the previous filtration procedure here for documentation.
+
+<details>
+<summary>Previous filtration procedure</summary>
+** Name the parameters that have been used for filtering.**
+
+We can define thresholds (cut-off parameter) based on multiples of MAD.
+
+*MAD*: Median Absolute Deviation is a measurement of the spread of data. It’s calculated by taking the median of the absolute deviations from the median. For nFeature_RNA for example, MAD represents the typical deviation from the median.
+
+*Using Median and MAD*:
+
+- **Lower Threshold (nFeature_RNA):**
+  
+  \[
+  \text{Lower Threshold} = \text{Median}_{\text{nFeature\_RNA}} - k \times \text{MAD}_{\text{nFeature\_RNA}}
+  \]
+
+- **Upper Threshold (nFeature_RNA):**
+  
+  \[
+  \text{Upper Threshold} = \text{Median}_{\text{nFeature\_RNA}} + k \times \text{MAD}_{\text{nFeature\_RNA}}
+  \]
+
+#### 4.1.4.1. Cut-off for genes
+
+
+```{r, eval= FALSE}
+nFeature_RNA_values <- merged_seurat@meta.data$nFeature_RNA
+nCount_RNA_values <- merged_seurat@meta.data$nCount_RNA
+
+# For nFeature_RNA
+
+# Median and MAD
+nFeature_median <- median(nFeature_RNA_values)
+nFeature_mad <- mad(nFeature_RNA_values)
+
+# Mean and Standard Deviation
+nFeature_mean <- mean(nFeature_RNA_values)
+nFeature_sd <- sd(nFeature_RNA_values)
+```
+
+
+Choosing *k=6* would include most typical data points while excluding outliers, covering a large portion of data in a normal distribution. It should minimizes the impact of extreme values.
+
+It also matches the visual min-max threshold of the plots that we previously visualised.
+
+
+```{r , eval= FALSE}
+# Determining min/max threshold
+
+k <- 6
+
+# For nFeature_RNA using median and MAD
+nFeature_lower <- nFeature_median - k * nFeature_mad
+
+# Ensure lower thresholds are not negative
+nFeature_lower <- max(nFeature_lower, min(nFeature_RNA_values))
+
+cat("lower threshold for Genes Detected:", nFeature_lower, "\n")
+```
+
+#### 4.1.4.2. Cut-off for UMI
+
+
+```{r, eval= FALSE}
+# Calculate Median and MAD for nCount_RNA
+nCount_median <- median(nCount_RNA_values)
+nCount_mad <- mad(nCount_RNA_values)
+
+# Calculate Mean and Standard Deviation for nCount_RNA
+nCount_mean <- mean(nCount_RNA_values)
+nCount_sd <- sd(nCount_RNA_values)
+
+# Choosing k = 3 for thresholding
+k <- 6
+
+# Determine min/max threshold for nCount_RNA using median and MAD
+nCount_lower <- nCount_median - k * nCount_mad
+nCount_upper <- nCount_median + k * nCount_mad
+
+# Ensure lower threshold is not negative
+nCount_lower <- max(nCount_lower, min(nCount_RNA_values))
+
+cat("lower threshold for UMI:", nCount_lower, "\n")
+cat("upper threshold for UMI:", nCount_upper, "\n")
+```
+
+</details>
+
+### 4.1.5. Apply Filtering
+
+The code defines a function, `filter_seurat`, that filters cells in a Seurat object (`sobj`) based on thresholds derived from count and feature distributions. The overview of the code is adapted from this [discussion in Seurat's Github page](https://github.com/satijalab/seurat/issues/3396) 
+Here’s a summary of each step:
+
+1. **Define Count Thresholds**:
+   - If the minimum RNA count per cell (`nCount_RNA`) is greater than or equal to a specified minimum (`minCov`, defaulting to 1000), `countLOW` is set to this minimum count.
+   - Otherwise, `countLOW` is set to the 1st percentile of `nCount_RNA`, capturing the lower limit for filtering.
+   - `countHIGH` is set to the 99th percentile of `nCount_RNA` to exclude high outliers.
+
+2. **Define Feature Count Threshold**:
+   - `featureLOW` is set to the 1st percentile of detected gene features (`nFeature_RNA`), filtering out cells with low feature counts.
+
+3. **Filter Cells**:
+   - The function removes cells with `nFeature_RNA` and `nCount_RNA` values outside the specified range and cells with a mitochondrial gene percentage (`percent.mt`) of 20% or more (In this particular project, mitochondrial gene percentage based filtration is unnecessary, as the dataset lacks mitochondrial sequence data)
+
+4. **Apply the Function**:
+   - The function is applied to each Seurat object in `seurat_list`, creating a list of filtered Seurat objects (`seurat_list_filtered`).
+
+This function helps clean up Seurat objects by excluding cells with extreme counts, low feature counts, or high mitochondrial content.
+
+```{r}
+# Define the filtering function with added print statements
+filter_seurat <- function(sobj, minCov = 1000) {
+  # Determine countLOW based on coverage distribution
+  if (min(sobj$nCount_RNA) >= minCov) {
+    countLOW <- min(sobj$nCount_RNA)
+  } else {
+    countLOW <- quantile(sobj$nCount_RNA, prob = 0.01)
+  }
+  
+  # Set countHIGH to the 99th percentile to exclude high outliers
+  countHIGH <- quantile(sobj$nCount_RNA, prob = 0.95)
+  
+  # Set featureLOW to the 1st percentile to exclude low outliers in feature count
+  featureLOW <- quantile(sobj$nFeature_RNA, prob = 0.05)
+  
+  # Print thresholds for this Seurat object using project name as identifier
+  cat("Thresholds for", sobj@project.name, ":\n")
+  cat(" - countLOW:", countLOW, "\n")
+  cat(" - countHIGH:", countHIGH, "\n")
+  cat(" - featureLOW:", featureLOW, "\n")
+  
+  # Apply filtering based on calculated thresholds and mt percent criteria
+  sobj_filtered <- subset(sobj, 
+                          subset = nFeature_RNA > featureLOW & 
+                                   nCount_RNA > countLOW & 
+                                   nCount_RNA < countHIGH & 
+                                   percent.mt < 20)
+  
+  # Print resulting cell count after filtering
+  cat(" - Resulting cell count:", ncol(sobj_filtered), "\n\n")
+  
+  return(sobj_filtered)
+}
+
+# Apply the function to each Seurat object in the list
+seurat_list_filtered <- lapply(seurat_list, filter_seurat)
+
+
+```
+
+
+
+
+
+
+<!-- # ```{r} -->
+<!-- # # Apply filtration criteria based on UMI and gene count thresholds -->
+<!-- # merged_seurat_no_batch <- subset(merged_seurat, subset = nCount_RNA > 1000 & -->
+<!-- #                                                          nCount_RNA < 7500 & -->
+<!-- #                                                          nFeature_RNA > 500) -->
+<!-- # -->
+<!-- # if (!file.exists("merged_seurat_no_batch.rds")) { -->
+<!-- #     saveRDS(merged_seurat_no_batch, file = "merged_seurat_no_batch.rds") -->
+<!-- #     message("File saved successfully.") -->
+<!-- # } else { -->
+<!-- #     message("File already exists. Skipping save.") -->
+<!-- # } -->
+
+
+
+#### 4.1.5.1. Compare before and after filtration
+
+
+```{r, fig.width=32, fig.height=18}
+# Load required libraries
+library(Seurat)
+library(ggplot2)
+library(patchwork)
+
+# Define a function to create violin plots for comparison
+plot_violin_comparison <- function(sobj_before, sobj_after, sobj_name) {
+  # Define common theme elements for consistent styling
+  common_theme <- theme(
+    plot.title = element_text(hjust = 0.5, size = 14),
+    axis.title = element_text(size = 12),
+    axis.text = element_text(size = 10),
+    legend.position = "none",
+    plot.margin = unit(c(0.5, 0.5, 0.5, 0.5), "cm")
+  )
+  
+  # Create feature plot (before)
+  plot_before <- VlnPlot(sobj_before, 
+                        features = c("nFeature_RNA", "nCount_RNA"),
+                        pt.size = 0.1, 
+                        ncol = 2) &
+    common_theme &
+    ggtitle(paste0(sobj_name, "\nBefore Filtering"))
+  
+  # Create feature plot (after)
+  plot_after <- VlnPlot(sobj_after, 
+                        features = c("nFeature_RNA", "nCount_RNA"),
+                        pt.size = 0.1, 
+                        ncol = 2) &
+    common_theme &
+    ggtitle(paste0(sobj_name, "\nAfter Filtering"))
+  
+  # Stack plots vertically with consistent spacing
+  combined_plot <- (plot_before / plot_after) +
+    plot_layout(heights = c(1, 1))
+  
+  return(combined_plot)
+}
+
+# Generate comparison plots for each Seurat object
+sample_names <- c("BMMC_d1t1", "BMMC_d1t2", "CD34_d2t1", "CD34_d3t1")
+comparison_plots <- mapply(
+  function(sobj, sobj_filtered, sobj_name) {
+    plot_violin_comparison(sobj, sobj_filtered, sobj_name)
+  },
+  seurat_list,
+  seurat_list_filtered,
+  sample_names,
+  SIMPLIFY = FALSE
+)
+
+# Combine all plots in a grid with consistent spacing
+final_plot <- wrap_plots(comparison_plots, 
+                        ncol = 2,  # Two columns for balanced layout
+                        guides = "collect") +
+  plot_layout(guides = "collect") &
+  theme(plot.margin = margin(20, 20, 20, 20))
+
+# Display the final plot
+final_plot
+```
+
+## 4.1.6. Doublet removal with DoubletFinder
+
+### 4.1.6.1. Explanation of why we are performing doublet removal
+
+**Purpose:** Remove potential doublets to ensure that each observation represents a single cell.
+
+### 4.1.6.2. Normalization
+
+**Which Normalization method is used by the Seurat Normalization function by default?**
+
+-- Answer: `LogNormalize`
+
+
+### 4.1.6.3. Feature Selection
+
+When using DoubletFinder for detecting doublets in single-cell RNA sequencing data, it is generally recommended to select between 2000 and 3000 features. This range is considered optimal for capturing the most informative genes while minimizing noise, which is crucial for accurate doublet detection.
+
+### 4.1.6.4. Scale
+
+### 4.1.6.5. Run PCA
+
+We chose to run 50 PC to determine the elbow point.
+
+```{r}
+# Apply preprocessing and PCA to each Seurat object
+seurat_list_filtered <- lapply(names(seurat_list_filtered), function(sample_name) {
+  seurat_obj <- seurat_list_filtered[[sample_name]]
+  
+  # Step 1: Normalization
+  seurat_obj <- NormalizeData(seurat_obj)
+  
+  # Step 2: Feature Selection
+  seurat_obj <- FindVariableFeatures(seurat_obj, selection.method = "vst", nfeatures = 3000)
+  
+  # Step 3: Scaling
+  seurat_obj <- ScaleData(seurat_obj, features = VariableFeatures(object = seurat_obj))
+  
+  # Step 4: Run PCA
+  seurat_obj <- RunPCA(
+    seurat_obj,
+    npcs = 50,        # Number of PCs to compute
+    verbose = FALSE    # Suppress verbose output
+  )
+  
+  #print a message
+  message(paste("Preprocessing and PCA completed for", sample_name))
+  
+  return(seurat_obj)
+})
+
+```
+
+```{r}
+# Fix Seurat Object names
+
+sample_names <- c("bmmc_d1t1", "bmmc_d1t2", "cd34_d2t1", "cd34_d3t1")
+
+# Ensure the number of names matches the number of Seurat objects
+if (length(sample_names) == length(seurat_list_filtered)) {
+  names(seurat_list_filtered) <- sample_names
+  message("Specific sample names assigned to seurat_list_filtered.")
+} else {
+  warning("Length of sample_names does not match the number of Seurat objects. Assigning default names instead.")
+  names(seurat_list_filtered) <- paste0("Sample_", seq_along(seurat_list_filtered))
+}
+
+```
+
+
+### 4.1.6.6. Elbow Point
+
+The Elbow Plot is commonly used to help decide the number of principal components (PCs) to retain. By plotting the variance explained by each PC, we look for an "elbow point" where the added value of each subsequent PC diminishes significantly.
+
+### 4.1.6.7. Choosing the Number of PCs
+
+To determine the optimal number of PCs to retain, we consider both the traditional elbow method and the cumulative variance explained. This ensures that a significant portion of the data's variability is captured while maintaining computational efficiency. Ideally we should have chosen 80% to 90% of cumulative variance explained to determine the elbow points but cost and time of computation increases exponentially. So, we chose 75% cumulative variance explained for the sake of computational efficiency.
+
+
+```{r}
+# Initialize lists to store cumulative variance data and elbow points
+cumulative_variance_list <- list()
+elbow_points <- data.frame(
+  Sample = character(),
+  ElbowPoint = numeric(),
+  stringsAsFactors = FALSE
+)
+
+# Set the threshold for cumulative variance explained.
+threshold <- 75
+
+# Loop over each Seurat object in seurat_list_filtered
+for (i in seq_along(seurat_list_filtered)) {
+  seurat_obj <- seurat_list_filtered[[i]]
+  sample_name <- names(seurat_list_filtered)[i]
+  
+  # Check if PCA was successfully run
+  if (!"pca" %in% names(seurat_obj@reductions) ||
+      is.null(seurat_obj[["pca"]]@stdev)) {
+    warning(paste("PCA has not been run on", sample_name, ". Skipping variance calculation."))
+    next  # Skip to the next iteration
+  }
+  
+  # Get the standard deviation of each PC and calculate the variance explained
+  stdev <- seurat_obj[["pca"]]@stdev
+  variance_explained <- (stdev^2) / sum(stdev^2) * 100
+  
+  # Compute cumulative variance explained
+  cumulative_variance_explained <- cumsum(variance_explained)
+  
+  # Create a data frame to store cumulative variance explained for each PC
+  pca_cumulative_variance_df <- data.frame(
+    PC = 1:length(cumulative_variance_explained),
+    CumulativeVarianceExplained = cumulative_variance_explained,
+    Sample = sample_name
+  )
+  
+  # Determine the elbow point where cumulative variance exceeds the threshold
+  elbow_point <- which(cumulative_variance_explained >= threshold)[1]
+  
+  if (is.na(elbow_point)) {
+    warning(paste("Threshold of", threshold, "% not reached in", sample_name))
+    elbow_point <- NA
+  }
+  
+  # Store the data frame in the list
+  cumulative_variance_list[[i]] <- pca_cumulative_variance_df
+  
+  # Record the elbow point
+  elbow_points <- rbind(elbow_points, data.frame(Sample = sample_name, ElbowPoint = elbow_point))
+}
+
+# Combine all cumulative variance data frames into one
+combined_variance_df <- do.call(rbind, cumulative_variance_list)
+
+# Remove any rows with NA elbow points
+elbow_points_clean <- na.omit(elbow_points)
+
+# Plot cumulative variance explained for all samples
+p <- ggplot(combined_variance_df, aes(x = PC, y = CumulativeVarianceExplained, color = Sample)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  geom_hline(yintercept = threshold, color = "red", linetype = "dashed") +
+  # Add vertical dashed lines for elbow points
+  geom_vline(data = elbow_points_clean, aes(xintercept = ElbowPoint, color = Sample), linetype = "dashed") +
+  # Annotate elbow points
+  geom_text(
+    data = elbow_points_clean, 
+    aes(x = ElbowPoint, y = threshold + 2, label = paste("PC", ElbowPoint), color = Sample),
+    angle = 90, vjust = -0.5, hjust = 0, size = 3, show.legend = FALSE
+  ) +
+  labs(
+    title = "Cumulative Variance Explained by Principal Components",
+    x = "Principal Component",
+    y = "Cumulative Variance Explained (%)"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.title = element_blank(),
+    plot.title = element_text(hjust = 0.5, size = 14, face = "bold")
+  )
+
+# Display the plot
+print(p)
+
+# print the elbow points for each sample
+print(elbow_points_clean)
+```
+
+
+
+```{r}
+# Define the DoubletFinder processing function
+run_doublet_finder <- function(seurat_obj, sample_name, elbow_point, 
+                                pN = 0.25, doublet_rate = 0.075, sct = FALSE) {
+  cat("\nProcessing Sample:", sample_name, "\n")
+  
+  # Step 1: Parameter Sweep to Estimate Optimal pK
+  cat("Performing parameter sweep to estimate optimal pK...\n")
+  tryCatch({
+    sweep.res.list <- paramSweep_v3(seurat_obj, PCs = 1:elbow_point, sct = sct)
+    sweep.stats <- summarizeSweep(sweep.res.list, GT = FALSE)
+    bcmvn <- find.pK(sweep.stats)
+  }, error = function(e) {
+    stop(paste("Error during parameter sweep for", sample_name, ":", e$message))
+  })
+  
+  # Validate bcmvn data frame
+  if (!all(c("pK", "BCmetric") %in% colnames(bcmvn))) {
+    stop(paste("Expected columns 'pK' and 'BCmetric' not found in sweep results for", sample_name))
+  }
+  
+  # Step 2: Select Optimal pK (pK with maximum BCmetric)
+  optimal_pK <- as.numeric(as.character(bcmvn$pK[which.max(bcmvn$BCmetric)]))
+  if (is.na(optimal_pK)) {
+    stop(paste("Optimal pK could not be determined for", sample_name))
+  }
+  
+  cat("Optimal pK for", sample_name, ":", optimal_pK, "\n")
+  
+  # Step 3: Plot BCmetric vs pK
+  pK_plot <- ggplot(bcmvn, aes(x = as.numeric(as.character(pK)), y = BCmetric)) +
+    geom_point(color = "blue") +
+    geom_line(color = "blue") +
+    geom_vline(xintercept = optimal_pK, color = "red", linetype = "dashed") +
+    annotate("text", x = optimal_pK, y = max(bcmvn$BCmetric, na.rm = TRUE), 
+             label = paste("Optimal pK:", optimal_pK), hjust = -0.1, vjust = -0.5, color = "red") +
+    labs(title = paste("Optimal pK Value Identification for", sample_name),
+         x = "pK",
+         y = "BCmetric") +
+    theme_minimal()
+  
+  print(pK_plot)
+  
+  # Step 4: Estimate Expected Number of Doublets
+  nExp <- round(doublet_rate * ncol(seurat_obj))
+  cat("Estimated number of doublets (nExp) for", sample_name, ":", nExp, "\n")
+  
+  # Step 5: Run DoubletFinder
+  cat("Running DoubletFinder...\n")
+  tryCatch({
+    seurat_obj <- doubletFinder_v3(seurat_obj, 
+                                   PCs = 1:elbow_point, 
+                                   pN = pN, 
+                                   pK = optimal_pK, 
+                                   nExp = nExp, 
+                                   reuse.pANN = FALSE, 
+                                   sct = sct)
+  }, error = function(e) {
+    stop(paste("Error during DoubletFinder execution for", sample_name, ":", e$message))
+  })
+  
+  # Step 6: Identify the Classification Column
+  classification_col <- paste0("DF.classifications_", pN, "_", optimal_pK, "_", nExp)
+  
+  # Verify the classification column exists
+  if (!(classification_col %in% colnames(seurat_obj@meta.data))) {
+    stop(paste("Classification column", classification_col, "not found in metadata for", sample_name))
+  }
+  
+  # Display the classification counts
+  cat("Doublet Classification Counts for", sample_name, ":\n")
+  print(table(seurat_obj@meta.data[[classification_col]]))
+  
+  # Step 7: Filter Out Doublets (Keep Only Singlets)
+  cat("Filtering out doublets, retaining only singlets...\n")
+  seurat_obj_filtered <- subset(seurat_obj, subset = seurat_obj@meta.data[[classification_col]] == "Singlet")
+  
+  # Confirm the number of cells after filtering
+  cat("Number of cells after doublet removal for", sample_name, ":", ncol(seurat_obj_filtered), "\n")
+  
+  # Return the filtered Seurat object, optimal_pK, and the pK plot
+  return(list(
+    seurat_obj = seurat_obj_filtered,
+    optimal_pK = optimal_pK,
+    pK_plot = pK_plot
+  ))
+}
+
+```
+
+```{r}
+# Initialize lists to store results
+filtered_seurat_list <- list()
+optimal_pK_values <- data.frame(
+  Sample = character(),
+  Optimal_pK = numeric(),
+  stringsAsFactors = FALSE
+)
+
+# Ensure that 'seurat_list_filtered' is named correctly
+# This step is crucial to match samples with their elbow points
+names(seurat_list_filtered) <- elbow_points_clean$Sample
+
+# Iterate over each Seurat object and apply the DoubletFinder function
+for (sample_name in names(seurat_list_filtered)) {
+  seurat_obj <- seurat_list_filtered[[sample_name]]
+  
+  # Retrieve the elbow_point for this sample from elbow_points_clean
+  elbow_point <- elbow_points_clean$ElbowPoint[elbow_points_clean$Sample == sample_name]
+  
+  # Check if elbow_point is available
+  if (length(elbow_point) == 0 || is.na(elbow_point)) {
+    warning(paste("Elbow point not found for", sample_name, ". Skipping DoubletFinder."))
+    next  # Skip to the next iteration
+  }
+  
+  # Run the DoubletFinder function
+  result <- tryCatch({
+    run_doublet_finder(seurat_obj, sample_name, elbow_point, 
+                       pN = 0.25, doublet_rate = 0.075, sct = FALSE)
+  }, error = function(e) {
+    warning(paste("DoubletFinder failed for", sample_name, ":", e$message))
+    return(NULL)
+  })
+  
+  # If the result is NULL due to an error, skip storing
+  if (is.null(result)) {
+    next
+  }
+  
+  # Store the filtered Seurat object
+  filtered_seurat_list[[sample_name]] <- result$seurat_obj
+  
+  # Record the optimal pK value
+  optimal_pK_values <- rbind(optimal_pK_values, 
+                             data.frame(Sample = sample_name, Optimal_pK = result$optimal_pK))
+}
+
+# Confirm the filtered list
+print(filtered_seurat_list)
+```
+
+
+Here, we have determined pK values that corresponds to each of the sample's uniquely identified elbow point. 
+
+## 4.2 Merging and Batch Correction
+
+The batch correction process in Seurat allows the integration of multiple datasets, each potentially generated from different experimental batches or conditions. Batch correction is essential when we want to combine data from separate sources while minimizing batch effects, which can obscure the biological signal of interest. The batch correction process in Seurat aligns multiple datasets from different experimental batches to minimize technical differences. It begins with normalization and identification of highly variable features in each dataset. Shared variable features across datasets are selected as common points for alignment. Using these features, Seurat identifies "anchors," which are pairs of biologically similar cells across batches. Anchors serve as reference points, allowing Seurat to map datasets onto a shared space. The integration step then adjusts gene expression values across datasets, reducing batch-specific effects while retaining biological signals. Seurat generates an "integrated" assay with batch-corrected data, which replaces the batch-biased individual datasets.
+
+
+### 4.2.1 1. Merge All Four Samples Without Batch Correction
+
+```{r}
+# Merge all four samples without batch correction
+merged_seurat_no_batch <- merge(
+  x = seurat_list_filtered[[1]],
+  y = seurat_list_filtered[-1],
+  add.cell.ids = names(filtered_seurat_list),
+  project = "Merged_NoBatchCorrection"
+)
+
+# Verify the merged object
+print(merged_seurat_no_batch)
+
+```
+
+### 4.2.2  Merge All Four Samples Using Seurat’s Data Integration Method (Batch Correction)
+
+```{r}
+# Select features for integration
+integration_features <- SelectIntegrationFeatures(object.list = seurat_list_filtered, nfeatures = 3000)
+
+# Find integration anchors
+anchors <- FindIntegrationAnchors(object.list = seurat_list_filtered, 
+                                  anchor.features = integration_features, 
+                                  reduction = "rpca", 
+                                  dims = 1:50)
+
+# Integrate data
+merged_seurat_batch_corrected <- IntegrateData(anchorset = anchors, dims = 1:50)
+
+# Switch to the integrated assay
+DefaultAssay(merged_seurat_batch_corrected) <- "integrated"
+
+# Verify the integrated object
+# print(merged_seurat_batch_corrected)
+
+```
+
+
+### 4.2.4. **Batch effects in single-cell data can arise from various sources, including:**
+
+**Sequencing Depth:** Different batches may have variations in the number of reads per cell.
+
+**Library Preparation:** Variations in reagent quality or handling can cause batch effects.
+
+**Cell Preparation:** Differences in cell handling (e.g., sorting, staining) across batches can influence the data.
+
+**Instrument Settings:** Variability in instrument calibration across runs can introduce batch effects.
+
+
+
+
+
+
+
+```{r}
+# merged_seurat_no_batch <- NormalizeData(merged_seurat_no_batch, normalization.method = "LogNormalize", scale.factor = 10000)
+# merged_seurat_batch_corrected <- NormalizeData(merged_seurat_batch_corrected, normalization.method = "LogNormalize", scale.factor = 10000)
+```
+
+
+## 4.1.8. Re-Feature Selection
+
+### 4.1.8.1. Purpose
+The purpose of Feature Selection is to identify a subset of genes (features) that exhibit the most significant variability across cells. This variability is often indicative of biological differences, such as distinct cell types, cell states, or responses to different conditions. Selecting these features improves the efficiency and effectiveness of downstream analyses, such as clustering, dimensionality reduction, and identifying cell types.
+
+### 4.1.8.2. How Are Features Selected?
+
+In Seurat, features are typically selected based on high variability across cells using the `FindVariableFeatures()` function, which implements several methods for feature selection, such as `vst`, `mean.var.plot`, and `dispersion`.
+
+#### 1. Calculate Mean and Variance of Each Gene
+Seurat calculates the average expression (mean) and variability (variance) of each gene across all cells.
+
+#### 2. Standardize Variability
+To ensure comparability across genes with different mean expression levels, Seurat uses a method such as Variance Stabilizing Transformation (VST) to adjust the variance based on the mean expression.
+This transformation helps in selecting genes with true biological variability rather than variability caused by technical noise.
+
+#### 3. Rank Genes by Variability
+After transformation, Seurat ranks genes by their standardized variability, identifying those that deviate the most from expected variance at a given mean expression level.
+
+#### 4. Select Top Variable Genes
+Based on the user-defined `nfeatures` parameter (commonly set to 2000-3000), Seurat selects the top genes with the highest variance as “highly variable genes.”
+This subset is then used for scaling, dimensionality reduction (PCA and UMAP), and clustering.
+
+
+
+```{r}
+# Identify highly variable features (genes)
+merged_seurat_no_batch <- FindVariableFeatures(
+  object = merged_seurat_no_batch, 
+  selection.method = "vst",   
+  nfeatures = 3000,              
+  verbose = FALSE,
+  assay = "RNA"
+)
+
+merged_seurat_batch_corrected <- FindVariableFeatures(
+  object = merged_seurat_batch_corrected, 
+  selection.method = "vst",   
+  nfeatures = 3000,              
+  verbose = FALSE,
+  assay = "RNA"
+)
+
+```
+
+
+# 5. Dimensionality Reduction
+
+## 5.1. Dimensionality Reduction
+
+We will perform dimensionality reduction using Principal Component Analysis (PCA) followed by Uniform Manifold Approximation and Projection (UMAP) on both the merged (non-batch corrected) and integrated (batch corrected) datasets.
+
+### 5.1.1. Scaling the Data
+
+```{r}
+# Scale data
+merged_seurat_no_batch <- ScaleData(merged_seurat_no_batch, verbose = FALSE)
+merged_seurat_batch_corrected <- ScaleData(merged_seurat_batch_corrected, verbose = FALSE)
+
+```
+
+### 5.1.2 Running PCA
+
+```{r}
+# Run PCA
+merged_seurat_no_batch <- RunPCA(merged_seurat_no_batch, features = VariableFeatures(object = merged_seurat_no_batch, npcs = 50))
+merged_seurat_batch_corrected <- RunPCA(merged_seurat_batch_corrected, verbose = FALSE, npcs = 50)
+```
+
+### 5.1.3 Determining the Number of Principal Components
+
+```{r}
+# Elbow plot for non-batch corrected data
+ElbowPlot(merged_seurat_no_batch, ndims = 50) + ggtitle("Elbow Plot - Non-batch Corrected Data")
+
+# Elbow plot for batch-corrected data
+ElbowPlot(merged_seurat_batch_corrected, ndims = 50) + ggtitle("Elbow Plot - Batch Corrected Data")
+
+```
+
+### 5.1.3.1 Choosing elbow point (number of dimensions)
+
+The Elbow Plot displays the standard deviation of each PC. We look for a point (the "elbow") where the rate of decrease sharply changes, indicating that additional PCs contribute less to explaining variance.
+
+Explanation: In the Elbow Plot, we observed that after PC30, the variance explained by each additional PC diminishes significantly. Therefore, we chose to use the first 30 PCs for UMAP and clustering. This balances capturing sufficient variance while reducing noise from less informative PCs.
+
+```{r}
+elbow_point <- 30
+```
+
+
+## 5.1.4. Why Use PCA with UMAP
+
+PCA serves as a linear dimensionality reduction technique that helps in denoising the data and capturing the primary axes of variation. However, it may not capture complex, nonlinear relationships in the data. UMAP, on the other hand, is a nonlinear dimensionality reduction method that preserves both local and global data structure.
+
+By combining PCA with UMAP:
+
+**Noise Reduction:** PCA filters out noise by focusing on components that explain the most variance.
+
+**Computational Efficiency:** Reducing dimensions with PCA before UMAP speeds up the computation.
+
+**Capturing Nonlinear Structure:** UMAP effectively captures complex patterns and relationships in the data that PCA might miss.
+
+Using both methods results in a more meaningful clustering and visualization.
+
+## 5.2. Clustering
+
+We performed clustering on the reduced data to identify groups of similar cells.
+
+```{r}
+library(Matrix)
+library(igraph)
+
+# For batch-corrected data
+merged_seurat_batch_corrected <- FindNeighbors(merged_seurat_batch_corrected, dims = 1:elbow_point)
+merged_seurat_batch_corrected <- FindClusters(merged_seurat_batch_corrected, resolution = 0.5)
+
+# For non-batch corrected data
+merged_seurat_no_batch <- FindNeighbors(merged_seurat_no_batch, dims = 1:elbow_point)
+merged_seurat_no_batch <- FindClusters(merged_seurat_no_batch, resolution = 0.5)
+```
+The resolution parameter controls the granularity of the clustering:
+
+- Lower values lead to fewer clusters.
+- Higher values result in more clusters.
+
+We could have adjusted the resolution < 0.21 to achieve between 7-15 clusters but decided to use 0.5 value instead for better resolution (and thus more clusters).
+
+```{r}
+# For batch-corrected data
+num_clusters_batch_corrected <- length(unique(merged_seurat_batch_corrected$seurat_clusters))
+cat("Number of clusters in batch-corrected data:", num_clusters_batch_corrected, "\n")
+
+# For non-batch corrected data
+num_clusters_no_batch <- length(unique(merged_seurat_no_batch$seurat_clusters))
+cat("Number of clusters in non-batch corrected data:", num_clusters_no_batch, "\n")
+
+```
+
+
+### 5.2.2. Run UMAP
+
+```{r}
+# Run UMAP based on the PCA results
+merged_seurat_no_batch <- RunUMAP(merged_seurat_no_batch, dims = 1:elbow_point)
+
+merged_seurat_batch_corrected <- RunUMAP(merged_seurat_batch_corrected, dims = 1:elbow_point)
+```
+
+
+
+### 5.2.1. Visualization of Clusters
+
+We visualized the clustering results using UMAP plots.
+
+```{r}
+# Generate UMAP plots for batch-corrected and non-batch corrected data
+p1 <- DimPlot(merged_seurat_batch_corrected, reduction = "umap", group.by = "seurat_clusters") + ggtitle("Batch-Corrected Data")
+p2 <- DimPlot(merged_seurat_no_batch, reduction = "umap", group.by = "seurat_clusters") + ggtitle("Non-Batch Corrected Data")
+
+# Arrange the plots
+p1
+```
+
+```{r}
+p2
+```
+
+
+Explanation: The UMAP plots display cells in two-dimensional space, colored by their assigned clusters. The clustering results show distinct groups of cells, indicating successful identification of cell populations.
+
+### Was batch correction necessary:
+
+Batch correction improves clustering by:
+
+- Aligning Similar Cell Types across samples, reducing batch-related variability.
+- Enhancing Cluster Compactness for clearer separation, making clusters more distinct.
+- Reducing Artifacts like stretched or fragmented clusters, improving biological interpretation.
+    
+### 4.2.5. Batch correction is crucial
+
+The results could be biased by technical artifacts, misrepresenting true biological variability.
+
+Downstream analyses, such as clustering and differential expression, may be inaccurate if technical differences are mistaken for biological differences.
+
+To demonstrate the effect of each parameter, we could create additional visualizations for each suspected source of batch effect (e.g., comparing UMAPs colored by sequencing depth or library preparation batch). However, the primary goal is to achieve a plot where cells cluster by type rather than batch, as seen in the "With Batch Correction" UMAP plot on the right.
+
+**Parameters that need to be looked at for batch correction**:
+
+    Number of Unique Molecular Identifiers (nUMI)
+    Number of Detected Genes (nGene)
+    Percentage of Mitochondrial Genes (percent.mt)
+    Batch Labels or Experimental Conditions
+    Highly Variable Features (HVFs)
+    Dimensions for Principal Component Analysis (PCA)
+    Clustering Resolution
+    Integration Anchors for Batch Correction
+
+## 5.2.2. Keeping Results for Subsequent Tasks
+The results of the dimensionality reduction and clustering are stored in the Seurat objects (merged_seurat_batch_corrected and merged_seurat_no_batch). These objects retain the PCA, UMAP embeddings, and cluster assignments, which will be used for downstream analyses such as marker gene identification and differential expression.
+
+# Week 3
+
+# 6. Cell Type Annotation
+
+## 6.1. Automatic Cell Type Annotation with SingleR
+
+In this section, we use **SingleR**, a tool for automatic cell type annotation, to assign cell type labels to our integrated Seurat object. We utilize the built-in reference dataset **HumanPrimaryCellAtlasData** from the **celldex** package. Finally, we visualize the annotation results on a UMAP plot.
+
+
+```{r, fig.asp = 9/21}
+# Load the Human Primary Cell Atlas reference data
+reference <- readRDS("celldex_annot.RDS")
+
+# Extract the normalized expression data from the integrated assay
+# SingleR requires a normalized expression matrix
+# We use the "integrated" assay's data slot
+expression_data <- GetAssayData(merged_seurat_batch_corrected, assay = "integrated", slot = "data")
+
+# Run SingleR to annotate cell types
+# 'labels' parameter uses the main cell type annotations from the reference
+singleR_results <- SingleR(test = expression_data, 
+                           ref = reference, 
+                           labels = reference$label.main, 
+                           assay.type.test = "logcounts", 
+                           assay.type.ref = "logcounts")
+
+# Add SingleR labels to the Seurat object's metadata
+merged_seurat_batch_corrected$SingleR.labels <- singleR_results$labels
+
+# Verify the annotation results
+table(merged_seurat_batch_corrected$SingleR.labels)
+
+# Plot UMAP with SingleR cell type labels
+DimPlot(merged_seurat_batch_corrected, 
+        reduction = "umap", 
+        group.by = "SingleR.labels", 
+        label = TRUE, 
+        label.size = 2,   
+        repel = TRUE) +
+  ggtitle("UMAP Plot with SingleR Cell Type Annotations") +
+  theme_minimal()
+
+```
+
+
+
+## 6.2. Manual Annotation
+
+### 6.2.1. Perform Differential Expression Analysis for Cell-Type Annotation
+
+
+```{r}
+# Set the default assay
+DefaultAssay(merged_seurat_batch_corrected) <- "integrated"
+
+# Perform differential expression analysis
+all_markers <- FindAllMarkers(
+  object = merged_seurat_batch_corrected,
+  assay = "integrated",
+  only.pos = FALSE,
+  min.pct = 0.1,
+  logfc.threshold = 0.25, # Default 0.25, could used lesser value to detect weaker signals,
+  random.seed = 789
+)
+
+# View the top markers for each cluster
+print(head(all_markers))
+```
+
+
+### 6.2.2. Use Markers from Table 2 to Identify Cell Types and Assign Names to Clusters
+
+
+
+```{r, include=FALSE}
+# Feature Selecetion for Manual annotation (higher number of features)
+merged_seurat_batch_corrected <- FindVariableFeatures(
+  object = merged_seurat_batch_corrected, 
+  selection.method = "vst",   
+  nfeatures = 12000,              
+  verbose = FALSE,
+  assay = "RNA"
+)
+```
+
+
+#### 6.2.2.1. Define Cell Type Markers
+ 
+We used acronyms for the cell types here. Please refer to the assignment sheet for full names.
+
+```{r}
+# Define a list of marker genes for each cell type
+cell_type_markers <- list(
+  HSC = c("CD34", "CD38", "Sca1", "Kit"),
+  LMPP = c("CD38", "CD52", "CSF3R", "ca1", "Kit", "CD34", "Flk2"),
+  CLP = c("IL7R"),
+  GMP_Neutrophils = c("ELANE"),
+  CMP = c("IL3", "GM-CSF", "M-CSF"),
+  B = c("CD19"),
+  Pre_B = c("CD19", "CD34"),
+  Plasma = c("SDC1", "IGHA1", "IGLC1", "MZB1", "JCHAIN"),
+  CD8_T = c("CD3D", "CD3E", "CD8A", "CD8B"),
+  CD4_T = c("CD3D", "CD3E", "CD4"),
+  NK = c("FCGR3A", "NCAM1", "NKG7", "KLRB1"),
+  Erythrocytes = c("GATA1", "HBB", "HBA1", "HBA2"),
+  pDC = c("IRF8", "IRF4", "IRF7"),
+  cDC = c("CD1C", "CD207", "ITGAM", "NOTCH2", "SIRPA"),
+  CD14_Monocytes = c("CD14", "CCL3", "CCL4", "IL1B"),
+  CD16_Monocytes = c("FCGR3A", "CD68", "S100A12"),
+  Basophils = c("GATA2")
+)
+```
+
+
+
+
+
+```{r, include=FALSE}
+# Function to find matching cell type for each cluster
+match_cluster_to_cell_type <- function(cluster_markers, cell_type_markers) {
+  cell_type_scores <- sapply(names(cell_type_markers), function(cell_type) {
+    markers <- cell_type_markers[[cell_type]]
+    sum(cluster_markers %in% markers)
+  })
+  best_match <- names(cell_type_scores)[which.max(cell_type_scores)]
+  return(best_match)
+}
+```
+
+
+
+
+
+```{r, include=FALSE}
+# Get list of clusters
+clusters <- levels(merged_seurat_batch_corrected)
+
+# Initialize a vector to store cell type annotations
+cluster_annotations <- vector("character", length = length(clusters))
+names(cluster_annotations) <- clusters
+
+# Annotate clusters
+for (cluster in clusters) {
+  # Get top markers for this cluster
+  cluster_markers <- all_markers %>%
+    filter(cluster == !!cluster) %>%
+    arrange(p_val_adj) %>%
+    pull(gene) %>%
+    unique()
+  
+  # Find best matching cell type
+  cell_type <- match_cluster_to_cell_type(cluster_markers, cell_type_markers)
+  
+  # Assign cell type annotation without cluster ID
+  cluster_annotations[cluster] <- cell_type
+}
+
+# Display cluster annotations
+cluster_annotations
+
+```
+
+
+#### 6.2.2.4. Missing Markers in the datasets
+
+
+```{r}
+missing_genes_merged_seurat <- setdiff(unique(unlist(cell_type_markers)), rownames(merged_seurat))
+cat("Missing gene markers in unfiltered merged seurat object:", missing_genes_merged_seurat)
+
+missing_genes_merged_seurat_no_batch <- setdiff(unique(unlist(cell_type_markers)), rownames(merged_seurat_no_batch))
+cat("Missing gene markers in filtered merged seurat object (non-batch corrected):", missing_genes_merged_seurat)
+
+missing_genes_merged_seurat_batch_corrected <- setdiff(unique(unlist(cell_type_markers)), rownames(merged_seurat_batch_corrected[["integrated"]]))
+cat("Missing gene markers in filtered merged seurat object (batch-corrected):", missing_genes_merged_seurat_batch_corrected)
+```
+
+
+It looks like there are two marker genes that were lost in the batch correction procedure.
+
+
+```{r}
+unique_missing_in_merged <- setdiff(missing_genes_merged_seurat_no_batch, missing_genes_merged_seurat_batch_corrected)
+unique_missing_in_integrated <- setdiff(missing_genes_merged_seurat_batch_corrected, missing_genes_merged_seurat_no_batch)
+
+
+cat("Number of genes uniquely missing after batch correction:", length(unique_missing_in_integrated), "\n")
+print(unique_missing_in_integrated)
+```
+
+
+
+
+
+```{r, include=FALSE}
+# Update cluster identities
+merged_seurat_batch_corrected <- RenameIdents(merged_seurat_batch_corrected, cluster_annotations)
+
+# Also, create a new metadata column for manual annotations
+merged_seurat_batch_corrected$manual_annotations <- Idents(merged_seurat_batch_corrected)
+
+
+```
+
+
+<!-- #### 6.2.2.6. Plot UMAP with Manual Annotations and Compare with Automatic Annotations -->
+
+<!-- ##### 6.2.2.6.1. Manual Annotations UMAP Plot -->
+
+
+<!-- ```{r} -->
+<!-- # Plot UMAP with manual annotations -->
+<!-- DimPlot(merged_seurat_batch_corrected,  -->
+<!--         reduction = "umap",  -->
+<!--         group.by = "manual_annotations",  -->
+<!--         label = FALSE,  -->
+<!--         repel = TRUE) + -->
+<!--   ggtitle("UMAP Plot with Manual Cell Type Annotations") + -->
+<!--   theme_minimal() -->
+<!-- ``` -->
+
+
+
+<!-- ##### 6.2.6.2. Comparison with Automatic Annotations -->
+
+
+<!-- ```{r} -->
+
+<!-- # Plot automatic annotations -->
+<!-- p1 <- DimPlot(merged_seurat_batch_corrected,  -->
+<!--               reduction = "umap",  -->
+<!--               group.by = "SingleR.labels",  -->
+<!--               label = FALSE,  -->
+<!--               repel = TRUE) + -->
+<!--   ggtitle("Automatic Annotations (SingleR)") + -->
+<!--   theme_minimal() -->
+
+<!-- # Plot manual annotations -->
+<!-- p2 <- DimPlot(merged_seurat_batch_corrected,  -->
+<!--               reduction = "umap",  -->
+<!--               group.by = "manual_annotations",  -->
+<!--               label = FALSE,  -->
+<!--               repel = TRUE) + -->
+<!--   ggtitle("Manual Annotations") + -->
+<!--   theme_minimal() -->
+
+<!-- # Combine plots -->
+<!-- p1 + p2 -->
+<!-- ``` -->
+
+## Strategy for Manual cell annotation
+
+### Calculate Module Scores Using AddModuleScore
+
+```{r}
+# Ensure all marker genes are present in the dataset
+features_list <- lapply(cell_type_markers, function(markers) {
+  markers[markers %in% rownames(merged_seurat_batch_corrected)]
+})
+
+# Remove empty gene sets
+features_list <- features_list[sapply(features_list, length) > 0]
+
+# Add module scores for each cell type
+merged_seurat_batch_corrected <- AddModuleScore(
+  object = merged_seurat_batch_corrected,
+  features = features_list,
+  name = "CellTypeScore"
+)
+
+# Get the names of the module score columns
+score_column_indices <- grep("^CellTypeScore", colnames(merged_seurat_batch_corrected@meta.data))
+score_column_names <- paste0( names(features_list))
+colnames(merged_seurat_batch_corrected@meta.data)[score_column_indices] <- score_column_names
+
+```
+
+### Assign Cell Types Based on Highest Module Score
+
+```{r}
+# Extract module scores
+module_scores <- merged_seurat_batch_corrected@meta.data[, score_column_names]
+
+# Assign cell types to cells based on the highest module score
+merged_seurat_batch_corrected$AssignedCellType <- apply(
+  module_scores, 1, function(x) names(x)[which.max(x)]
+)
+
+```
+
+
+### 3. Visualize the UMAP with Assigned Cell Types
+
+```{r}
+# Plot UMAP with assigned cell types and adjusted label size
+DimPlot(
+  merged_seurat_batch_corrected, 
+  reduction = "umap", 
+  group.by = "AssignedCellType", 
+  label = TRUE, 
+  repel = TRUE,
+  label.size = 2  
+) + 
+  ggtitle("UMAP Plot with Assigned Cell Types") + 
+  theme_minimal()
+
+```
+
+### 6.2.3 Automatic vs Manual Annotation Comparison
+
+#### 6.2.3.1. Confusion Matrix
+
+```{r}
+confusion_matrix <- table(
+  Manual = merged_seurat_batch_corrected$AssignedCellType,
+  SingleR = merged_seurat_batch_corrected$SingleR.labels
+)
+```
+
+```{r}
+library(pheatmap)
+confusion_matrix_numeric <- as.matrix(confusion_matrix)
+
+# Plot the heatmap
+pheatmap(
+  confusion_matrix_numeric,
+  display_numbers = TRUE,
+  cluster_rows = FALSE,
+  cluster_cols = FALSE,
+  fontsize_number = 3,
+  main = "Confusion Matrix: Manual vs SingleR Annotations"
+)
+
+```
+
+
+#### 6.2.3.2. Calculate Agreement Metrics
+
+```{r}
+library(caret)
+
+# Prepare the labels
+manual_labels <- as.factor(merged_seurat_batch_corrected$AssignedCellType)
+singleR_labels <- as.factor(merged_seurat_batch_corrected$SingleR.labels)
+
+# Ensure both factors have the same levels
+levels(singleR_labels) <- union(levels(singleR_labels), levels(manual_labels))
+levels(manual_labels) <- union(levels(singleR_labels), levels(manual_labels))
+
+# Compute the confusion matrix and statistics
+confusion_stats <- confusionMatrix(singleR_labels, manual_labels)
+
+# Extract summary statistics
+summary_stats <- list(
+  Accuracy = confusion_stats$overall["Accuracy"],
+  Kappa = confusion_stats$overall["Kappa"],
+  Precision = confusion_stats$byClass["Pos Pred Value"],  # Positive Predictive Value
+  Recall = confusion_stats$byClass["Sensitivity"],
+  F1_Score = confusion_stats$byClass["F1"]
+)
+
+# Print the summary
+print(summary_stats)
+
+```
+
+#### 6.2.3.3. Observation
+
+This confusion matrix and associated statistics compare two sets of cell type annotations: manual annotations (Reference) and SingleR predictions (Prediction). Here's what the data and metrics indicate:
+
+**'Accuracy (0.1031):** The proportion of correctly classified cells (e.g., both predicted and manually labeled as the same cell type).
+**Kappa (0.0567):** Measures agreement between the two annotations, adjusted for chance. A low value indicates weak agreement.
+**No Information Rate (NIR, 0.1675):** The accuracy expected by randomly guessing the most frequent class.
+
+The low accuracy and agreement suggest discrepancies in definitions or marker usage between the manual annotations and the SingleR reference database.
+
+
+
+
+
+
+
+
+
+
+#### 6.2.6 Visualize Gene Expression of Marker Genes
+
+Let's choose CD3D (T cell marker), ELANE (GMP_Neutrophils), and NKG7 (NK cell marker).
+
+#### 6.2.2.7.  Violin Plots
+
+```{r}
+# Violin plots for selected genes
+VlnPlot(merged_seurat_batch_corrected, 
+        features = c("CD3D", "ELANE", "NKG7"), 
+        group.by = "AssignedCellType", 
+        pt.size = 0) +
+  theme_minimal()
+```
+
+#### 6.2.2.8.  Feature Plots (UMAP)
+
+```{r}
+# Feature plots for selected genes
+FeaturePlot(merged_seurat_batch_corrected, 
+            features = c("CD3D", "ELANE", "NKG7"), 
+            reduction = "umap", 
+            cols = c("lightgrey", "blue")) +
+  theme_minimal()
+```
+
+
+
+
+
+## 6.3. Cell-Type Proportions (Bonus) 
+
+### 6.3.1. Compute Cell-Type Proportions for Each Sample
+
+```{r}
+# Compute cell-type proportions
+cell_type_counts <- table(merged_seurat_batch_corrected$AssignedCellType, merged_seurat_batch_corrected$Sample)
+cell_type_proportions <- prop.table(cell_type_counts, margin = 2) * 100
+
+# Convert to data frame for plotting
+cell_type_proportions_df <- as.data.frame(cell_type_proportions)
+colnames(cell_type_proportions_df) <- c("CellType", "Sample", "Proportion")
+```
+
+
+### 6.3.2. Plot Cell-Type Proportions
+
+
+
+```{r}
+
+library(RColorBrewer)
+# Combine "Set1" and "Set2" color palettes
+set1_colors <- brewer.pal(9, "Set1")    # Set1 has up to 9 colors
+set2_colors <- brewer.pal(8, "Set2")    # Set2 has up to 8 colors
+combined_colors <- c(set1_colors, set2_colors)  # Combine both palettes
+
+# Plot with combined colors
+ggplot(cell_type_proportions_df, aes(x = Sample, y = Proportion, fill = CellType)) +
+  geom_bar(stat = "identity", position = "fill") +
+  ylab("Proportion (%)") +
+  ggtitle("Cell-Type Proportions per Sample") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  scale_fill_manual(values = combined_colors)
+```
+
+
+### 6.3.3. Explain Sample Variability in Cell-Type Proportions
+
+```{r}
+
+# Summarize the number of cells per assigned cell type
+cell_type_counts <- table(merged_seurat_batch_corrected$AssignedCellType)
+
+# Convert the table to a data frame for better display
+cell_type_df <- as.data.frame(cell_type_counts)
+colnames(cell_type_df) <- c("Cell_Type", "Cell_Count")
+
+# Calculate median UMI counts per cell type
+umi_counts <- merged_seurat_batch_corrected@meta.data %>%
+  group_by(AssignedCellType) %>%
+  summarize(Median_UMI_Count = median(nCount_RNA))
+
+# Calculate average number of genes expressed per cell type
+genes_expressed <- merged_seurat_batch_corrected@meta.data %>%
+  group_by(AssignedCellType) %>%
+  summarize(Average_Genes_Expressed = mean(nFeature_RNA))
+
+# Calculate average mitochondrial percentage per cell type
+mt_percentage <- merged_seurat_batch_corrected@meta.data %>%
+  group_by(AssignedCellType) %>%
+  summarize(Average_Mitochondrial_Percentage = mean(percent.mt))
+
+# Calculate number of clusters per cell type
+clusters_per_cell_type <- merged_seurat_batch_corrected@meta.data %>%
+  group_by(AssignedCellType) %>%
+  summarize(Clusters = n_distinct(seurat_clusters))
+
+# Merge all metrics into the cell_type_df
+cell_type_df <- cell_type_df %>%
+  left_join(umi_counts, by = c("Cell_Type" = "AssignedCellType")) %>%
+  left_join(genes_expressed, by = c("Cell_Type" = "AssignedCellType")) %>%
+  left_join(mt_percentage, by = c("Cell_Type" = "AssignedCellType")) %>%
+  left_join(clusters_per_cell_type, by = c("Cell_Type" = "AssignedCellType"))
+
+# Display the updated table
+knitr::kable(
+  cell_type_df,
+  caption = "Identified Cell Types with Additional Statistics",
+  format = "markdown",
+  digits = 2
+)
+
+
+```
+
+#### Observations:
+
+Dominant Cell Populations:
+
+- Common Lymphoid Progenitors (CLP) are the most abundant cell type, comprising 17.38% of the dataset with 3,249 cells. This high proportion indicates a significant lymphoid lineage presence, suggesting active lymphopoiesis or a focus on lymphoid cells in the sampled tissue.
+- Granulocyte-Monocyte Progenitors (GMP_Neutrophils) represent the second-largest group at 12.94% with 2,419 cells. Their abundance points to robust granulocytic activity, which could be associated with an immune response or bone marrow function.
+
+Transcriptional Activity Indicators:
+
+- Erythrocytes exhibit the highest Median UMI Count of 4,358.0 and the highest Average Genes Expressed at 1,905.43. This suggests that erythroid cells in the dataset are highly transcriptionally active, likely due to hemoglobin production during erythropoiesis.
+- Basophils also show high transcriptional activity with a Median UMI Count of 3,747.5 and an Average Genes Expressed of 1,896.42. Basophils play roles in inflammatory responses, and their activity might indicate an allergic reaction or parasitic infection.
+
+Low Representation of Certain Cell Types:
+
+- are the least abundant, making up only 1.31% of the dataset with 244 cells. This low number could reflect a reduced monocytic activity.
+- Lymphoid-Primed Multipotent Progenitors (LMPP) and Natural Killer (NK) Cells also have lower percentages (1.98% and 2.54%, respectively), suggesting they are less prevalent in the sampled tissue.
+
+Cluster Distribution and Cell Heterogeneity:
+
+- The number of clusters associated with each cell type ranges from 9 to 19, indicating varying degrees of heterogeneity within cell populations.
+- CLP cells are distributed across 19 clusters, the highest among all cell types, highlighting significant heterogeneity and possibly different maturation or activation states within this group.
+- CD16_Monocytes are found in 9 clusters, suggesting a relatively more homogeneous population compared to other cell types.
+
+
+Comparative Cell Activity:
+
+- GMP_Neutrophils have a high Median UMI Count (3,255.0) and a high Average Genes Expressed (1,701.75), indicating active transcriptional profiles, possibly due to their role in innate immunity and rapid response to infection.
+
+-Plasma Cells show significant transcriptional activity (Median UMI Count of 2,927.0), aligning with their role in producing large amounts of antibodies.
+
+Biological Implications:
+
+- The prominence of progenitor cells (CLP, GMP_Neutrophils, HSC) suggests that the sample may be derived from bone marrow or a hematopoietic organ, indicating active hematopoiesis.
+- The presence of various immune cells (Basophils, pDCs, Plasma Cells, T Cells, B Cells) points to a diverse immune environment, which could be indicative of an immune response or a state of immunological readiness.
+
+# 7. Differential Analysis
+
+## 7.1. Differential Expression Analysis on cell-types
+
+We will use the manual annotations stored under the AssignedCellTypes for the differential expression analysis.
+
+### 7.1.1. Subset the Data for Relevant Cell Types
+
+```{r}
+# Modify the @meta.data slot
+merged_seurat_batch_corrected@meta.data <- merged_seurat_batch_corrected@meta.data %>%
+  mutate(CellGroup = case_when(
+    AssignedCellType %in% c("CD4_T", "CD8_T") ~ "T_cells",
+    AssignedCellType == "B" ~ "B_cells",
+    AssignedCellType %in% c("CD14_Monocytes", "CD16_Monocytes") ~ "Monocytes",
+    TRUE ~ NA_character_
+  ))
+
+# Verify the new metadata
+head(merged_seurat_batch_corrected@meta.data)
+table(merged_seurat_batch_corrected@meta.data$CellGroup, useNA = "ifany")
+
+# Subset the data
+subset_data <- subset(
+  merged_seurat_batch_corrected,
+  subset = CellGroup %in% c("B_cells", "T_cells", "Monocytes")
+)
+
+# Set 'CellGroup' as the active identity
+Idents(subset_data) <- "CellGroup"
+
+```
+
+### 7.1.3. Perform Differential Expression Analysis
+
+#### 7.1.3.1. B Cells vs T Cells
+
+```{r}
+# Find markers between B cells and T cells
+markers_B_vs_T <- FindMarkers(
+  object = subset_data,
+  ident.1 = "B_cells",
+  ident.2 = "T_cells",
+  min.pct = 0.25,
+  logfc.threshold = 0.25
+)
+
+```
+
+
+#### 7.1.3.2. T Cells vs Monocytes
+
+```{r}
+# Find markers between T cells and Monocytes
+markers_T_vs_Mono <- FindMarkers(
+  object = subset_data,
+  ident.1 = "T_cells",
+  ident.2 = "Monocytes",
+  min.pct = 0.25,
+  logfc.threshold = 0.25
+)
+
+
+```
+
+### 7.1.3.4 Prepare Data for Volcano Plots
+
+```{r}
+# Add gene names to the results
+markers_B_vs_T$gene <- rownames(markers_B_vs_T)
+markers_T_vs_Mono$gene <- rownames(markers_T_vs_Mono)
+
+# Ensure adjusted p-values are available
+if (!"p_val_adj" %in% colnames(markers_B_vs_T)) {
+  markers_B_vs_T$p_val_adj <- p.adjust(markers_B_vs_T$p_val, method = "BH")
+}
+if (!"p_val_adj" %in% colnames(markers_T_vs_Mono)) {
+  markers_T_vs_Mono$p_val_adj <- p.adjust(markers_T_vs_Mono$p_val, method = "BH")
+}
+
+```
+
+### 7.1.3.5. Create Volcano Plots
+
+####  Volcano Plot for B Cells vs T Cells
+
+```{r}
+logFC_cutoff <- 0.25
+pval_cutoff <- 0.05
+markers_B_vs_T$minus_log10_pval <- -log10(markers_B_vs_T$p_val_adj)
+
+# Create a column to indicate significant genes
+markers_B_vs_T$Significance <- "Not Significant"
+markers_B_vs_T$Significance[
+  (markers_B_vs_T$p_val_adj < pval_cutoff) & 
+  (abs(markers_B_vs_T$avg_log2FC) > logFC_cutoff)] <- "Significant"
+
+# Volcano plot
+ggplot(markers_B_vs_T, aes(x = avg_log2FC, y = minus_log10_pval)) +
+  geom_point(aes(color = Significance), alpha = 0.8, size = 1.5) +
+  scale_color_manual(values = c("#F25C54", "#B3DEC1")) +
+  xlab("Average Log2 Fold Change") +
+  ylab("-Log10 Adjusted P-value") +
+  ggtitle("Volcano Plot: B Cells vs T Cells") +
+  theme_minimal()
+
+```
+
+#### Volcano Plot for T Cells vs Monocytes
+
+```{r}
+markers_T_vs_Mono$minus_log10_pval <- -log10(markers_T_vs_Mono$p_val_adj)
+
+# Create a column to indicate significant genes
+markers_T_vs_Mono$Significance <- "Not Significant"
+markers_T_vs_Mono$Significance[
+  (markers_T_vs_Mono$p_val_adj < pval_cutoff) & 
+  (abs(markers_T_vs_Mono$avg_log2FC) > logFC_cutoff)] <- "Significant"
+
+# Volcano plot
+ggplot(markers_T_vs_Mono, aes(x = avg_log2FC, y = minus_log10_pval)) +
+  geom_point(aes(color = Significance), alpha = 0.8, size = 1.5) +
+  scale_color_manual(values = c("#F25C54", "#B3DEC1")) +
+  xlab("Average Log2 Fold Change") +
+  ylab("-Log10 Adjusted P-value") +
+  ggtitle("Volcano Plot: T Cells vs Monocytes") +
+  theme_minimal()
+
+```
+
+### 7.1.1. Memory Formation on Cells
+
+Naive T cells are mature T cells that have not yet encountered their specific antigen, whereas memory T cells are antigen-experienced cells that persist long-term and respond more rapidly upon re-exposure to the same antigen. Memory T cells arise from naive T cells following antigen exposure, undergoing differentiation processes that enable them to provide quicker and more specific immune responses during subsequent encounters with the same pathogen.
+
+## 7.2. Plot Differentially Expressed Genes
+
+```{r, eval= FALSE}
+markers_B_vs_T[] <- lapply(markers_B_vs_T, function(col) {
+  if (is(col, "Rle")) as.vector(col) else col
+})
+
+markers_B_vs_T <- markers_B_vs_T %>%
+  mutate(
+    p_val_adj = as.numeric(p_val_adj),
+    p_val_adj = ifelse(p_val_adj == 0 | is.na(p_val_adj), 1e-300, p_val_adj)
+  )
+
+markers_T_vs_Mono[] <- lapply(markers_T_vs_Mono, function(col) {
+  if (is(col, "Rle")) as.vector(col) else col
+})
+
+markers_T_vs_Mono <- markers_T_vs_Mono %>%
+  mutate(
+    p_val_adj = as.numeric(p_val_adj),
+    p_val_adj = ifelse(p_val_adj == 0 | is.na(p_val_adj), 1e-300, p_val_adj)
+  )
+
+# Top 5 genes for B Cells vs T Cells
+top5_B_vs_T <- markers_B_vs_T %>%
+  arrange(p_val_adj) %>%
+  slice(1:5) %>%
+  mutate(
+    Comparison = "B_vs_T",
+    CellType = ifelse(avg_log2FC > 0, "B_cells", "T_cells"),
+    Gene = gene
+  ) %>%
+  select(Gene, CellType, avg_log2FC, p_val_adj, Comparison)
+
+# Top 5 genes for T Cells vs Monocytes
+top5_T_vs_Mono <- markers_T_vs_Mono %>%
+  arrange(p_val_adj) %>%
+  slice(1:5) %>%
+  mutate(
+    Comparison = "T_vs_Monocytes",
+    CellType = ifelse(avg_log2FC > 0, "T_cells", "Monocytes"),
+    Gene = gene
+  ) %>%
+  select(Gene, CellType, avg_log2FC, p_val_adj, Comparison)
+
+# Combine the data
+top_genes <- bind_rows(top5_B_vs_T, top5_T_vs_Mono)
+
+# Calculate -log10 of adjusted p-values
+top_genes <- top_genes %>%
+  mutate(minus_log10_pval = -log10(p_val_adj))
+
+# Print final output
+print(top_genes)
+```
+
+
+```{r, eval = FALSE}
+# Create the plot
+ggplot(top_genes, aes(x = CellType, y = Gene)) +
+  geom_point(aes(size = minus_log10_pval, color = avg_log2FC)) +
+  scale_color_gradient2(
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    limits = c(min(top_genes$avg_log2FC), max(top_genes$avg_log2FC))
+  ) +
+  facet_wrap(~ Comparison, scales = "free_x") +
+  theme_minimal() +
+  labs(
+    x = "Cell Type",
+    y = "Gene",
+    color = "Log2 Fold Change",
+    size = "-Log10 Adjusted P-value",
+    title = "Top 5 Differentially Expressed Genes for Each Comparison"
+  ) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+```
+
+
+# 8. Pathway Analysis
+
+## 8.1. Differential Expression Analysis on groups
+
+### 8.1.1. Differential Expression Analysis for BMMC vs CD34 (All Cell Types)
+
+```{r}
+# Differential Expression Analysis for BMMC vs CD34 (All Cell Types)
+bmmc_vs_cd34 <- FindMarkers(merged_seurat_batch_corrected, ident.1 = "BMMC", ident.2 = "CD34", group.by = "orig.ident")
+```
+
+### 8.1.2. Extract Top 5 DEGs
+
+```{r}
+bmmc_vs_cd34$gene <- rownames(bmmc_vs_cd34)
+
+top5_bmmc_vs_cd34 <- bmmc_vs_cd34 %>%
+  arrange(p_val_adj) %>%
+  head(5) %>%
+  select(gene, avg_log2FC, p_val_adj)
+
+knitr::kable(top5_bmmc_vs_cd34, caption = "Top 5 Differentially Expressed Genes (BMMC vs CD34)")
+```
+
+
+
+### 8.1.3. Differential Expression Analysis for Monocytes in BMMC vs CD34
+
+
+```{r}
+# Subset for Monocyte cells only
+monocytes <- subset(merged_seurat_batch_corrected, subset = SingleR.labels == "Monocyte")
+```
+
+
+
+```{r}
+# Differential Expression Analysis for Monocytes in BMMC vs CD34
+monocyte_bmmc_vs_cd34 <- FindMarkers(monocytes, ident.1 = "BMMC", ident.2 = "CD34", group.by = "orig.ident")
+```
+
+
+
+```{r}
+monocyte_bmmc_vs_cd34$gene <- rownames(monocyte_bmmc_vs_cd34)
+                                       
+# Extract Top 5 DEGs by p-value for Monocytes
+top5_monocyte_bmmc_vs_cd34 <- monocyte_bmmc_vs_cd34 %>%
+  arrange(p_val_adj) %>%
+  head(5) %>%
+  select(gene, avg_log2FC, p_val_adj)
+
+knitr::kable(top5_monocyte_bmmc_vs_cd34, caption = "Top 5 Differentially Expressed Genes in Monocytes (BMMC vs CD34)")
+```
+
+
+
+## 8.2. Pathway analysis on groups 
+
+
+```{r}
+Idents(merged_seurat_batch_corrected) <- "orig.ident"
+
+top_pathways <- DEenrichRPlot(
+  object = merged_seurat_batch_corrected,
+  ident.1 = "BMMC",
+  ident.2 = "CD34",
+  balanced = TRUE,            # Show both upregulated and downregulated terms
+  logfc.threshold = 0.25,     # Only consider genes with a minimum log fold change
+  test.use = "wilcox",        # Use Wilcoxon Rank Sum test (default)
+  p.val.cutoff = 0.05,        # Only include significant DE genes (adjusted p < 0.05)
+  enrich.database = "GO_Biological_Process_2021",  # Choose GO Biological Process terms
+  num.pathway = 10,            # Display top 10 enriched pathways
+  max.genes = 500
+)
+```
+
+
+
+## 8.3. Biological interpretation
+
+
+```{r}
+# Filter the results to include only significant genes
+significant_genes <- bmmc_vs_cd34 %>%
+  filter(p_val_adj < 0.05) %>%
+  arrange(p_val_adj) %>%
+  pull(gene)
+
+# Use EnrichR to perform enrichment analysis on significant genes
+enrichr_results <- enrichr(
+  significant_genes,
+  databases = "GO_Biological_Process_2021"
+)
+
+# Extract the GO Biological Process results and find the top pathway
+go_results <- enrichr_results[["GO_Biological_Process_2021"]]
+
+# Arrange the results by adjusted p-value and select the top pathway
+top_pathway <- go_results %>%
+  arrange(Adjusted.P.value) %>%
+  head(1)
+
+kable(top_pathway, 
+      format = "html", 
+      col.names = c("Term", "Overlap", "P.value", "Adjusted P-value", "Old P-value", "Old Adjusted P-value", "Odds Ratio", "Combined Score", "Genes"), 
+      caption = "Pathway with the lowest P-value")
+```
+
+
+**Neutrophil degranulation** (GO:0043312) is the controlled release of secretory granules from neutrophils, which contain pre-stored substances like proteases, lipases, and inflammatory mediators. [QuickGo](https://www.ebi.ac.uk/QuickGO/term/GO:0043312)
+
+Neutrophil degranulation, BMMCs, and CD34+ cells are interconnected components of the immune system that work together in response to pathogens or inflammatory stimuli, influencing each other's activity through cytokine signaling and cellular interactions.
+
+The interactions is crucial in conditions like allergies or asthma, where both neutrophil activity and mast cell degranulation contribute to the pathophysiology. Dysregulation of these processes can lead to excessive inflammation or tissue damage. Proteome studies has revealed that some proteins (MPO, MMP9, DEFA1) associated with ‘neutrophil degranulation’ showed the presence of ‘signal sequence’ suggesting their potential as circulatory markers for early detection of Gall Bladder Cancer. [(Gautam et al, 2023)][https://pmc.ncbi.nlm.nih.gov/articles/PMC9853450/]. SAARS-CoV-2 infection has been associated with the result of dzsregulated neutrophil degranulation as well. [(Raid et al (2022)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8962352/)
+
+
+ 
+
+
+# Week 4
+
+# 9. Trajectory Analysis
+
+## 9.1. Select Subset
+
+### 9.1.1. Selecting a Group of Cells for Trajectory Analysis
+
+**Selected Group: Common Lymphoid Progenitors (CLP)**
+
+**Rationale for Selection:**
+
+- CLPs are progenitor cells that differentiate into various lymphoid lineages, including B cells, NK cells and T cells. Studying CLPs allows us to explore the early stages of lymphoid development.
+- Heterogeneity: The dataset contains a substantial number of CLP cells spread across multiple clusters, indicating heterogeneity and the presence of different developmental stages.
+- Biological Significance: Understanding the trajectory of CLP cells can provide insights into immune system development and potential dysregulation in diseases like leukemia.
+
+**Alternative Group: Hematopoietic Stem Cells (HSC)**
+
+- Reason: HSCs are the foundational multipotent stem cells in hematopoiesis, giving rise to all blood cell types. Analyzing HSCs can reveal early differentiation events and lineage commitment.
+
+### 9.1.2. Performing Trajectory Analysis with Monocle 3
+
+#### 9.1.2.1. Prepare Data
+
+
+
+```{r}
+# Subset the Seurat object
+CLP_cells <- subset(merged_seurat_batch_corrected, subset = AssignedCellType == "CLP")
+
+expression_matrix <- GetAssayData(CLP_cells, slot = "counts", assay = "RNA")
+cell_metadata <- CLP_cells@meta.data
+gene_annotation <- data.frame(gene_short_name = rownames(expression_matrix))
+rownames(gene_annotation) <- rownames(expression_matrix)
+```
+```{r}
+# Create Monocle 3 CellDataSet
+CLP_cds <- new_cell_data_set(
+  expression_data = expression_matrix,
+  cell_metadata = cell_metadata,
+  gene_metadata = gene_annotation
+)
+```
+
+### 9.1.2.2. Preprocess
+
+```{r}
+CLP_cds <- preprocess_cds(CLP_cds, num_dim = 50)
+```
+
+## 9.1.3. UMAP, Clustering and Visualisation
+
+```{r}
+# Reduce dimensions using UMAP
+CLP_cds <- reduce_dimension(CLP_cds, reduction_method = "UMAP")
+
+# Cluster the cells using Monocle 3's clustering algorithm
+CLP_cds <- cluster_cells(CLP_cds, resolution = 1e-3)
+```
+
+```{r}
+# Plot clusters
+p1 <- plot_cells(CLP_cds, color_cells_by = "cluster", show_trajectory_graph = FALSE)
+
+# Plot partitions
+p2 <- plot_cells(CLP_cds, color_cells_by = "partition", show_trajectory_graph = FALSE)
+
+# Combine plots side by side
+library(patchwork)
+p1 + p2
+
+```
+### 9.1.4. Learn the Trajectory Graph
+
+```{r}
+# Learn the trajectory graph
+CLP_cds <- learn_graph(CLP_cds, use_partition = TRUE, verbose = FALSE)
+
+```
+### 9.1.5. Plot Trajectory Colored by Cluster
+
+```{r}
+set.seed(12346465)
+# Plot trajectory colored by clusters
+plot_cells(CLP_cds,
+           color_cells_by = "cluster",
+           label_cell_groups = FALSE,
+           label_leaves = FALSE,
+           label_branch_points = FALSE) +
+  ggtitle("Trajectory Clustering of CLP Cells") +
+  theme_minimal()
+
+```
+
+
+## 9.2. Select Root Nodes Manually
+
+```{r}
+
+table(clusters(CLP_cds))
+
+```
+
+```{r}
+set.seed(12308)
+CLP_markers <- "IL7R"
+plot_cells(CLP_cds,
+           genes = "IL7R",
+           show_trajectory_graph = TRUE,
+           label_cell_groups = TRUE,
+           label_leaves = TRUE,
+           label_branch_points = FALSE) +
+  ggtitle("Expression of IL7R in UMAP") +
+  theme_minimal()
+
+```
+
+
+## 9.2.1 Selecting Root Nodes and Performing Trajectory Analysis
+
+### 9.2.1.1. Selecting Root Nodes
+
+#### Cluster 1
+
+```{r}
+# Select specific cells in the chosen starting cluster
+root_cells <- colnames(CLP_cds)[clusters(CLP_cds) == "1"]
+
+# Order cells based on specific root cells
+CLP_cds <- order_cells(CLP_cds, root_cells = root_cells)
+
+```
+
+
+
+```{r}
+# Order cells along the trajectory with the specified root cells
+CLP_cds <- order_cells(CLP_cds, root_cells = root_cells)
+
+```
+
+```{r}
+p1 <- plot_cells(CLP_cds,
+                 color_cells_by = "pseudotime",
+                 label_cell_groups = FALSE,
+                 label_leaves = TRUE,
+                 label_branch_points = TRUE) +
+  ggtitle("Trajectory of CLP Cells with Pseudotime") +
+  theme_minimal()
+
+p2 <- plot_cells(CLP_cds,
+                 color_cells_by = "partition",
+                 label_cell_groups = TRUE,
+                 label_leaves = TRUE,
+                 label_branch_points = TRUE) +
+  ggtitle("Trajectory of CLP Cells by Cluster") +
+  theme_minimal()
+
+# Plot them side by side
+gridExtra::grid.arrange(p1, p2, ncol = 2)
+
+```
+
+### Observation
+
+Cells are colored according to pseudotime values, progressing from dark purple (low pseudotime) to yellow (high pseudotime). This gradient visually represents the order of cells along a hypothetical developmental or differentiation path.
+
+Cells are colored based on assigned partitions or clusters, each represented by a unique color. For example:
+
+Cluster 1 is in red, which is the most prominent.
+Other clusters, such as 2 (yellow), 3 (green), 4 (blue), and 5 (purple), represent smaller or more isolated cell populations.
+
+### Cluster 2
+
+```{r}
+# Select specific cells in the chosen starting cluster
+root_cells <- colnames(CLP_cds)[clusters(CLP_cds) == "2"]
+
+# Order cells based on specific root cells
+CLP_cds <- order_cells(CLP_cds, root_cells = root_cells)
+
+```
+
+
+
+```{r}
+# Order cells along the trajectory with the specified root cells
+CLP_cds <- order_cells(CLP_cds, root_cells = root_cells)
+
+```
+
+```{r}
+p1 <- plot_cells(CLP_cds,
+                 color_cells_by = "pseudotime",
+                 label_cell_groups = FALSE,
+                 label_leaves = TRUE,
+                 label_branch_points = TRUE) +
+  ggtitle("Trajectory of CLP Cells with Pseudotime") +
+  theme_minimal()
+
+p2 <- plot_cells(CLP_cds,
+                 color_cells_by = "partition",
+                 label_cell_groups = TRUE,
+                 label_leaves = TRUE,
+                 label_branch_points = TRUE) +
+  ggtitle("Trajectory of CLP Cells by Cluster") +
+  theme_minimal()
+
+# Plot them side by side
+gridExtra::grid.arrange(p1, p2, ncol = 2)
+
+```
+
+### Observation:
+
+
+Cell Differentiation: This trajectory analysis suggests a potential differentiation pathway for CLP cells. Cells begin in one state (low pseudotime) and transition through several stages (higher pseudotime), representing different phases of development or activation.
+
+**Why is the selection of the root nodes important for the algorithm?**
+
+The root node determines the starting point of pseudotime, defining the directionality of the trajectory and how cells are ordered along it. An appropriate root ensures the trajectory reflects true biological progression, such as differentiation or development, while an incorrect root may lead to reversed or biologically inconsistent trajectories.
+
+**Which points are a good choice for root nodes of the analysis and why?**
+
+Good root nodes represent early progenitor or stem-like cells, characterized by high expression of early markers (e.g., IL7R for CLP cells). These cells are biologically at the start of differentiation pathways and typically cluster near the trajectory's origin, ensuring pseudotime aligns with known developmental stages.
+
+## 9.3 Select Root Nodes Automatically
+
+
+```{r}
+
+CLP_cds <- cluster_cells(CLP_cds)
+# Specify the marker gene to identify the root cluster
+marker_gene <- "IL7R" 
+
+# Extract expression data for the marker gene across all cells
+expression_data <- exprs(CLP_cds)[marker_gene, ]
+
+# Identify the cluster with the highest average expression of the marker gene
+root_cluster <- names(which.max(tapply(expression_data, CLP_cds@clusters@listData[["UMAP"]][["clusters"]], mean)))
+
+# Select the cells that belong to the identified root cluster
+root_cells <- colnames(CLP_cds[, clusters(CLP_cds) == root_cluster])
+# Order cells for trajectory analysis, specifying the root cells
+CLP_cds_auto <- order_cells(CLP_cds, root_cells = root_cells)
+
+```
+
+```{r}
+# Highlight the path to B cells
+# Identify cells expressing B cell markers
+b_cell_markers <- c("CD19", "MS4A1")
+b_cell_expression <- rowData(CLP_cds)$gene_short_name %in% b_cell_markers
+
+# Plot the trajectory emphasizing the B cell path
+plot_cells(CLP_cds,
+           genes = b_cell_markers,
+           show_trajectory_graph = TRUE,
+           label_cell_groups = FALSE,
+           label_leaves = TRUE,
+           label_branch_points = FALSE) +
+  ggtitle("Trajectory Path from CLP to B Cells") +
+  theme_minimal()
+
+```
+
+### Observation
+The plot tells the story of cell differentiation, showing how progenitor cells (low CD19/MS4A1) move through intermediate states and eventually become mature B cells (high CD19/MS4A1), evidenced by by two key B cell markers: CD19 (source: table 2) and MS4A1[proteinatlas](https://www.proteinatlas.org/ENSG00000156738-MS4A1/single+cell).
+
+
+### Tracing the Biological Path
+
+**Beginning of Trajectory:**
+
+These clusters are located near the start of the black trajectory line and have low expression (purple shading) of CD19 and MS4A1, representing early progenitor or undifferentiated CLP cells.
+
+**Middle of the Path:**
+
+As we move along the black line, clusters start showing moderate expression (shading transition toward green) of CD19, indicating these cells are beginning to commit to the B cell lineage.**
+
+**End of the Path:**
+These clusters show strong green shading for both CD19 and MS4A1, marking the final stages of B cell differentiation. Cells here are mature B cells, having fully acquired the B cell marker expression.
+
+### Manual vs Automatic root node selection
+
+We think selecting cluster 1 (high IL7R expression) as the root node provided a meaningful trajectory from CLP to mature B cells. Both manual and automatic methods led to consistent pseudotime ordering.
+
+# 10. Cell-Cell Communication
+## 10.0. Subsetting Common Cell Types
+
+```{r}
+bmmc_seurat <- subset(merged_seurat_batch_corrected, subset = orig.ident == "BMMC")
+cd34_seurat <- subset(merged_seurat_batch_corrected, subset = orig.ident == "BMMC")
+```
+
+
+```{r}
+# Subset the data by origin to get cell types for each group
+bmmc_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "BMMC", "AssignedCellType"])
+cd34_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "CD34", "AssignedCellType"])
+
+# Find the common cell types
+common_cell_types <- intersect(bmmc_cell_types, cd34_cell_types)
+common_cell_types
+```
+
+```{r}
+bmmc_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "BMMC", common_cell_types])
+cd34_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "CD34", common_cell_types])
+```
+
+
+## 10.1. Create CellChat objects for each group using the common cell types
+
+```{r}
+# Create CellChat object for BMMC samples
+cellchat_bmmc <- createCellChat(object = bmmc_seurat, group.by = "AssignedCellType", assay = "RNA")
+
+# Create CellChat object for CD34 samples
+cellchat_cd34 <- createCellChat(object = cd34_seurat, group.by = "AssignedCellType", assay = "RNA")
+
+```
+
+
+## 10.3. Set the CellChat database, preprocesssing with visualization.
+
+We chose the following pathway for visualisation.
+
+**Wnt Pathway**
+
+*Why It’s Interesting*: The Wnt signaling pathway is essential for cell fate determination, stem cell renewal, and developmental processes. Dysregulation of Wnt signaling is implicated in a variety of cancers and degenerative diseases.
+*Research Relevance*: Crucial for understanding developmental biology and cancer, particularly for targeting cancer stem cells.
+
+```{r}
+# Load the CellChat database for human
+CellChatDB <- CellChatDB.human
+cellchat_bmmc@DB <- CellChatDB
+cellchat_cd34@DB <- CellChatDB
+
+
+# Preprocess the expression data and compute communication probabilities
+for (cellchat in list(cellchat_bmmc, cellchat_cd34)) {
+  
+  tryCatch({
+    print("Subsetting data...")
+    cellchat <- subsetData(cellchat)
+  }, error = function(e) {
+    cat("Error in subsetting data:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Identifying over-expressed genes...")
+    cellchat <- identifyOverExpressedGenes(cellchat)
+  }, error = function(e) {
+    cat("Error in identifying over-expressed genes:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Identifying over-expressed interactions...")
+    cellchat <- identifyOverExpressedInteractions(cellchat)
+  }, error = function(e) {
+    cat("Error in identifying over-expressed interactions:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Projecting data onto PPI network...")
+    cellchat <- projectData(cellchat, PPI.human)
+  }, error = function(e) {
+    cat("Error in projecting data onto PPI network:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Computing communication probabilities...")
+    cellchat <- computeCommunProb(cellchat)
+  }, error = function(e) {
+    cat("Error in computing communication probabilities:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Filtering communications with minimum cell threshold...")
+    cellchat <- filterCommunication(cellchat, min.cells = 10)
+  }, error = function(e) {
+    cat("Error in filtering communications:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Computing communication probabilities for pathways...")
+    cellchat <- computeCommunProbPathway(cellchat)
+  }, error = function(e) {
+    cat("Error in computing communication probabilities for pathways:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Aggregating network data...")
+    cellchat <- aggregateNet(cellchat)
+  }, error = function(e) {
+    cat("Error in aggregating network data:", e$message, "\n")
+  })
+  
+  tryCatch({
+    groupSize <- as.numeric(table(cellchat@idents))
+    print("Visualizing interaction counts in a circle plot...")
+    par(mfrow = c(1, 2), mar = c(5, 4, 4, 2) + 0.1, xpd = TRUE)
+    netVisual_circle(cellchat@net$count, vertex.weight = groupSize, weight.scale = T, label.edge = F, title.name = "Number of interactions")
+    
+    print("Visualizing interaction weights in a circle plot...")
+    netVisual_circle(cellchat@net$weight, vertex.weight = groupSize, weight.scale = T, label.edge = F, title.name = "Interaction weights/strength")
+    
+    mat <- cellchat@net$weight
+  }, error = function(e) {
+    cat("Error in visualizing interaction counts or weights:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Visualizing individual rows of the interaction matrix in circle plots...")
+    par(mfrow = c(2, 2), mar = c(5, 4, 4, 2) + 0.1, xpd = TRUE)
+    for (i in 1:nrow(mat)) {
+      print(paste("Visualizing interaction for:", rownames(mat)[i]))
+      mat2 <- matrix(0, nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat))
+      mat2[i, ] <- mat[i, ]
+      netVisual_circle(mat2, vertex.weight = groupSize, weight.scale = T, edge.weight.max = max(mat), title.name = rownames(mat)[i])
+    }
+  }, error = function(e) {
+    cat("Error in visualizing individual rows of the interaction matrix:", e$message, "\n")
+  })
+  
+  pathways.show <- c("WNT")
+  
+  tryCatch({
+    print("Creating hierarchy plot for specified pathways...")
+    svg("hierarchy_plot.svg", width = 10, height = 8)
+    vertex.receiver = seq(1, 4) # a numeric vector
+    netVisual_aggregate(cellchat, signaling = pathways.show, vertex.receiver = vertex.receiver)
+    dev.off()
+  }, error = function(e) {
+    cat("Error in creating hierarchy plot:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Creating circle plot for specified pathways...")
+    svg("circle_plot.svg", width = 10, height = 8)
+    netVisual_aggregate(cellchat, signaling = pathways.show, layout = "circle")
+    dev.off()
+  }, error = function(e) {
+    cat("Error in creating circle plot:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Creating chord diagram for specified pathways...")
+    svg("chord_diagram.svg", width = 10, height = 8)
+    netVisual_aggregate(cellchat, signaling = pathways.show, layout = "chord")
+    dev.off()
+  }, error = function(e) {
+    cat("Error in creating chord diagram:", e$message, "\n")
+  })
+  
+  tryCatch({
+    print("Creating heatmap for specified pathways...")
+    svg("heatmap.svg", width = 10, height = 8)
+    netVisual_heatmap(cellchat, signaling = pathways.show, color.heatmap = "Reds")
+    dev.off()
+  }, error = function(e) {
+    cat("Error in creating heatmap:", e$message, "\n")
+  })
+}
+
+print("Process completed for all cellchat objects.")
+
+```
+## Common pathway
+
+```{r}
+# Get the signaling pathways in each group
+pathways_bmmc <- cellchat_bmmc@DB[["interaction"]][["pathway_name"]]
+pathways_cd34 <- cellchat_cd34@DB[["interaction"]][["pathway_name"]]
+
+# Find the common pathways
+common_pathways <- intersect(pathways_bmmc, pathways_cd34)
+print(common_pathways)
+```
+
+
+## Interaction and Interaction Strength
+
+```{r}
+# Get the signaling pathways in each group
+pathways_bmmc <- cellchat_bmmc@DB[["interaction"]][["pathway_name"]]
+pathways_cd34 <- cellchat_cd34@DB[["interaction"]][["pathway_name"]]
+
+# Calculate the interaction frequency (assuming it's available as a count for each pathway)
+freq_bmmc <- table(pathways_bmmc)
+freq_cd34 <- table(pathways_cd34)
+
+# Find the common pathways
+common_pathways <- intersect(names(freq_bmmc), names(freq_cd34))
+
+# Create a data frame to store the pathway and interaction frequencies
+common_pathway_strength <- data.frame(
+  Pathway = common_pathways,
+  BMMC_Frequency = as.numeric(freq_bmmc[common_pathways]),
+  CD34_Frequency = as.numeric(freq_cd34[common_pathways]),
+  Average_Frequency = rowMeans(cbind(as.numeric(freq_bmmc[common_pathways]), as.numeric(freq_cd34[common_pathways])))
+)
+
+common_pathway_strength <- common_pathway_strength %>%
+  arrange(desc(Average_Frequency))
+
+# Display the table
+print(common_pathway_strength)
+
+```
+
+
+
+
+
+# 11. Summary
+
+**We performed single-cell RNA sequencing** on four bone marrow samples, including two **Bone Marrow Mononuclear Cells (BMMC)** and two **CD34+ Enriched Bone Marrow Cells**. The data was processed in **Seurat**, where quality control filtered out low-quality cells and genes. **Doublets were removed with DoubletFinder**, and **Seurat’s integration method** addressed batch effects. **Dimensionality reduction** via PCA and UMAP enabled clustering to identify cell populations, and cell types were annotated using **SingleR** and marker-based methods. **Differential expression analysis** highlighted key cell types, while **pathway enrichment** offered insights into biological processes. **Monocle 3** was used for trajectory analysis focused on **Common Lymphoid Progenitors (CLP)**, and **CellChat** identified cell-cell communication pathways.
+
+**Future improvements** could involve **SCTransform normalization**, alternative clustering (e.g., Leiden), or using **Scanpy and Harmony** for flexibility and batch correction. **Advanced machine learning** could help identify rare cell types and additional pathways. Integrating **multi-omics**, such as **spatial transcriptomics, ATAC-seq, and proteomics**, would deepen insights into hematopoiesis, cellular interactions, and regulatory mechanisms.
+
+# Session Info
+
+```{r}
+sessionInfo()
+```
+
+
