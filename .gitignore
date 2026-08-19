@@ -4,3 +4,6 @@
 .Rproj.user/
 *_cache/
 *_files/
+
+# CellChat writes these to the working dir at knit time
+analysis/*.svg

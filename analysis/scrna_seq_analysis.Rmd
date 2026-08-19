@@ -24,7 +24,7 @@ This notebook analyzes four human bone marrow scRNA-seq samples (Granja et al. 2
 knitr::opts_chunk$set(
   message = FALSE,
   warning = FALSE,
-  fig.dpi = 300
+  fig.dpi = 130
 )
 
 # Set a global seed for reproducibility
@@ -93,12 +93,12 @@ Cells (CD34).
 # Load the .rds files
 
 # Bone Marrow Mononuclear Cells (BMMC)
-bmmc_d1t1 <- readRDS("GSM4138872_scRNA_BMMC_D1T1.rds")
-bmmc_d1t2 <- readRDS("GSM4138873_scRNA_BMMC_D1T2.rds")
+bmmc_d1t1 <- readRDS("../data/GSM4138872_scRNA_BMMC_D1T1.rds")
+bmmc_d1t2 <- readRDS("../data/GSM4138873_scRNA_BMMC_D1T2.rds")
 
 # CD34+ Enriched Bone Marrow Cells (CD34)
-cd34_d2t1 <- readRDS("GSM4138874_scRNA_CD34_D2T1.rds")
-cd34_d3t1 <- readRDS("GSM4138875_scRNA_CD34_D3T1.rds")
+cd34_d2t1 <- readRDS("../data/GSM4138874_scRNA_CD34_D2T1.rds")
+cd34_d3t1 <- readRDS("../data/GSM4138875_scRNA_CD34_D3T1.rds")
 ```
 
 
@@ -1199,7 +1199,7 @@ In this section, we use **SingleR**, a tool for automatic cell type annotation, 
 
 ```{r, fig.asp = 9/21}
 # Load the Human Primary Cell Atlas reference data
-reference <- readRDS("celldex_annot.RDS")
+reference <- readRDS("../data/celldex_annot.RDS")
 
 # Extract the normalized expression data from the integrated assay
 # SingleR requires a normalized expression matrix
