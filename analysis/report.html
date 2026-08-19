@@ -4093,30 +4093,41 @@ and automatic methods led to consistent pseudotime ordering.</p>
 <h2 id="subsetting-common-cell-types">10.0. Subsetting Common Cell
 Types</h2>
 <div class="sourceCode" id="cb138"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb138-1"><a href="#cb138-1" aria-hidden="true" tabindex="-1"></a>bmmc_seurat <span class="ot">&lt;-</span> <span class="fu">subset</span>(merged_seurat_batch_corrected, <span class="at">subset =</span> orig.ident <span class="sc">==</span> <span class="st">&quot;BMMC&quot;</span>)</span>
-<span id="cb138-2"><a href="#cb138-2" aria-hidden="true" tabindex="-1"></a>cd34_seurat <span class="ot">&lt;-</span> <span class="fu">subset</span>(merged_seurat_batch_corrected, <span class="at">subset =</span> orig.ident <span class="sc">==</span> <span class="st">&quot;BMMC&quot;</span>)</span></code></pre></div>
-<div class="sourceCode" id="cb139"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb139-1"><a href="#cb139-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Subset the data by origin to get cell types for each group</span></span>
-<span id="cb139-2"><a href="#cb139-2" aria-hidden="true" tabindex="-1"></a>bmmc_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;BMMC&quot;</span>, <span class="st">&quot;AssignedCellType&quot;</span>])</span>
-<span id="cb139-3"><a href="#cb139-3" aria-hidden="true" tabindex="-1"></a>cd34_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;CD34&quot;</span>, <span class="st">&quot;AssignedCellType&quot;</span>])</span>
-<span id="cb139-4"><a href="#cb139-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb139-5"><a href="#cb139-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the common cell types</span></span>
-<span id="cb139-6"><a href="#cb139-6" aria-hidden="true" tabindex="-1"></a>common_cell_types <span class="ot">&lt;-</span> <span class="fu">intersect</span>(bmmc_cell_types, cd34_cell_types)</span>
-<span id="cb139-7"><a href="#cb139-7" aria-hidden="true" tabindex="-1"></a>common_cell_types</span></code></pre></div>
+<span id="cb138-2"><a href="#cb138-2" aria-hidden="true" tabindex="-1"></a>cd34_seurat <span class="ot">&lt;-</span> <span class="fu">subset</span>(merged_seurat_batch_corrected, <span class="at">subset =</span> orig.ident <span class="sc">==</span> <span class="st">&quot;CD34&quot;</span>)</span>
+<span id="cb138-3"><a href="#cb138-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb138-4"><a href="#cb138-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;BMMC cells:&quot;</span>, <span class="fu">ncol</span>(bmmc_seurat), <span class="st">&quot;| CD34 cells:&quot;</span>, <span class="fu">ncol</span>(cd34_seurat), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## BMMC cells: 11343 | CD34 cells: 7350</code></pre>
+<div class="sourceCode" id="cb140"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb140-1"><a href="#cb140-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Subset the data by origin to get cell types for each group</span></span>
+<span id="cb140-2"><a href="#cb140-2" aria-hidden="true" tabindex="-1"></a>bmmc_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;BMMC&quot;</span>, <span class="st">&quot;AssignedCellType&quot;</span>])</span>
+<span id="cb140-3"><a href="#cb140-3" aria-hidden="true" tabindex="-1"></a>cd34_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;CD34&quot;</span>, <span class="st">&quot;AssignedCellType&quot;</span>])</span>
+<span id="cb140-4"><a href="#cb140-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb140-5"><a href="#cb140-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the common cell types</span></span>
+<span id="cb140-6"><a href="#cb140-6" aria-hidden="true" tabindex="-1"></a>common_cell_types <span class="ot">&lt;-</span> <span class="fu">intersect</span>(bmmc_cell_types, cd34_cell_types)</span>
+<span id="cb140-7"><a href="#cb140-7" aria-hidden="true" tabindex="-1"></a>common_cell_types</span></code></pre></div>
 <pre><code>##  [1] &quot;CLP&quot;             &quot;CD16_Monocytes&quot;  &quot;B&quot;               &quot;Plasma&quot;         
 ##  [5] &quot;CD4_T&quot;           &quot;CD8_T&quot;           &quot;GMP_Neutrophils&quot; &quot;cDC&quot;            
 ##  [9] &quot;pDC&quot;             &quot;CD14_Monocytes&quot;  &quot;Erythrocytes&quot;    &quot;NK&quot;             
 ## [13] &quot;LMPP&quot;            &quot;Basophils&quot;       &quot;HSC&quot;             &quot;Pre_B&quot;</code></pre>
-<div class="sourceCode" id="cb141"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb141-1"><a href="#cb141-1" aria-hidden="true" tabindex="-1"></a>bmmc_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;BMMC&quot;</span>, common_cell_types])</span>
-<span id="cb141-2"><a href="#cb141-2" aria-hidden="true" tabindex="-1"></a>cd34_cell_types <span class="ot">&lt;-</span> <span class="fu">unique</span>(merged_seurat_batch_corrected<span class="sc">@</span>meta.data[merged_seurat_batch_corrected<span class="sc">@</span>meta.data<span class="sc">$</span>orig.ident <span class="sc">==</span> <span class="st">&quot;CD34&quot;</span>, common_cell_types])</span></code></pre></div>
+<div class="sourceCode" id="cb142"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb142-1"><a href="#cb142-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Task 10 restricts the analysis to cell types present in BOTH groups.</span></span>
+<span id="cb142-2"><a href="#cb142-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Verify that explicitly rather than assuming it.</span></span>
+<span id="cb142-3"><a href="#cb142-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Cell types in BMMC:&quot;</span>, <span class="fu">length</span>(bmmc_cell_types),</span>
+<span id="cb142-4"><a href="#cb142-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;| in CD34:&quot;</span>, <span class="fu">length</span>(cd34_cell_types),</span>
+<span id="cb142-5"><a href="#cb142-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;| common:&quot;</span>, <span class="fu">length</span>(common_cell_types), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## Cell types in BMMC: 16 | in CD34: 16 | common: 16</code></pre>
+<div class="sourceCode" id="cb144"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb144-1"><a href="#cb144-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;BMMC-only:&quot;</span>, <span class="fu">paste</span>(<span class="fu">setdiff</span>(bmmc_cell_types, cd34_cell_types), <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## BMMC-only:</code></pre>
+<div class="sourceCode" id="cb146"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb146-1"><a href="#cb146-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;CD34-only:&quot;</span>, <span class="fu">paste</span>(<span class="fu">setdiff</span>(cd34_cell_types, bmmc_cell_types), <span class="at">collapse =</span> <span class="st">&quot;, &quot;</span>), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## CD34-only:</code></pre>
 <h2 id="create-cellchat-objects-for-each-group-using-the-common-cell-types">10.1.
 Create CellChat objects for each group using the common cell types</h2>
-<div class="sourceCode" id="cb142"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb142-1"><a href="#cb142-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create CellChat object for BMMC samples</span></span>
-<span id="cb142-2"><a href="#cb142-2" aria-hidden="true" tabindex="-1"></a>cellchat_bmmc <span class="ot">&lt;-</span> <span class="fu">createCellChat</span>(<span class="at">object =</span> bmmc_seurat, <span class="at">group.by =</span> <span class="st">&quot;AssignedCellType&quot;</span>, <span class="at">assay =</span> <span class="st">&quot;RNA&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb148"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb148-1"><a href="#cb148-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create CellChat object for BMMC samples</span></span>
+<span id="cb148-2"><a href="#cb148-2" aria-hidden="true" tabindex="-1"></a>cellchat_bmmc <span class="ot">&lt;-</span> <span class="fu">createCellChat</span>(<span class="at">object =</span> bmmc_seurat, <span class="at">group.by =</span> <span class="st">&quot;AssignedCellType&quot;</span>, <span class="at">assay =</span> <span class="st">&quot;RNA&quot;</span>)</span></code></pre></div>
 <pre><code>## [1] &quot;Create a CellChat object from a Seurat object&quot;
 ## The `meta.data` slot in the Seurat object is used as cell meta information 
 ## Set cell identities for the new CellChat object 
 ## The cell groups used for CellChat analysis are  B Basophils CD14_Monocytes CD16_Monocytes CD4_T CD8_T cDC CLP Erythrocytes GMP_Neutrophils HSC LMPP NK pDC Plasma Pre_B</code></pre>
-<div class="sourceCode" id="cb144"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb144-1"><a href="#cb144-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create CellChat object for CD34 samples</span></span>
-<span id="cb144-2"><a href="#cb144-2" aria-hidden="true" tabindex="-1"></a>cellchat_cd34 <span class="ot">&lt;-</span> <span class="fu">createCellChat</span>(<span class="at">object =</span> cd34_seurat, <span class="at">group.by =</span> <span class="st">&quot;AssignedCellType&quot;</span>, <span class="at">assay =</span> <span class="st">&quot;RNA&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb150"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb150-1"><a href="#cb150-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Create CellChat object for CD34 samples</span></span>
+<span id="cb150-2"><a href="#cb150-2" aria-hidden="true" tabindex="-1"></a>cellchat_cd34 <span class="ot">&lt;-</span> <span class="fu">createCellChat</span>(<span class="at">object =</span> cd34_seurat, <span class="at">group.by =</span> <span class="st">&quot;AssignedCellType&quot;</span>, <span class="at">assay =</span> <span class="st">&quot;RNA&quot;</span>)</span></code></pre></div>
 <pre><code>## [1] &quot;Create a CellChat object from a Seurat object&quot;
 ## The `meta.data` slot in the Seurat object is used as cell meta information 
 ## Set cell identities for the new CellChat object 
@@ -4131,145 +4142,155 @@ processes. Dysregulation of Wnt signaling is implicated in a variety of
 cancers and degenerative diseases. <em>Research Relevance</em>: Crucial
 for understanding developmental biology and cancer, particularly for
 targeting cancer stem cells.</p>
-<div class="sourceCode" id="cb146"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb146-1"><a href="#cb146-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the CellChat database for human</span></span>
-<span id="cb146-2"><a href="#cb146-2" aria-hidden="true" tabindex="-1"></a>CellChatDB <span class="ot">&lt;-</span> CellChatDB.human</span>
-<span id="cb146-3"><a href="#cb146-3" aria-hidden="true" tabindex="-1"></a>cellchat_bmmc<span class="sc">@</span>DB <span class="ot">&lt;-</span> CellChatDB</span>
-<span id="cb146-4"><a href="#cb146-4" aria-hidden="true" tabindex="-1"></a>cellchat_cd34<span class="sc">@</span>DB <span class="ot">&lt;-</span> CellChatDB</span>
-<span id="cb146-5"><a href="#cb146-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb146-6"><a href="#cb146-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb146-7"><a href="#cb146-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Preprocess the expression data and compute communication probabilities</span></span>
-<span id="cb146-8"><a href="#cb146-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (cellchat <span class="cf">in</span> <span class="fu">list</span>(cellchat_bmmc, cellchat_cd34)) {</span>
-<span id="cb146-9"><a href="#cb146-9" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-10"><a href="#cb146-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-11"><a href="#cb146-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Subsetting data...&quot;</span>)</span>
-<span id="cb146-12"><a href="#cb146-12" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">subsetData</span>(cellchat)</span>
-<span id="cb146-13"><a href="#cb146-13" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-14"><a href="#cb146-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in subsetting data:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-15"><a href="#cb146-15" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-16"><a href="#cb146-16" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-17"><a href="#cb146-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-18"><a href="#cb146-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Identifying over-expressed genes...&quot;</span>)</span>
-<span id="cb146-19"><a href="#cb146-19" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">identifyOverExpressedGenes</span>(cellchat)</span>
-<span id="cb146-20"><a href="#cb146-20" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-21"><a href="#cb146-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in identifying over-expressed genes:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-22"><a href="#cb146-22" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-23"><a href="#cb146-23" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-24"><a href="#cb146-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-25"><a href="#cb146-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Identifying over-expressed interactions...&quot;</span>)</span>
-<span id="cb146-26"><a href="#cb146-26" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">identifyOverExpressedInteractions</span>(cellchat)</span>
-<span id="cb146-27"><a href="#cb146-27" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-28"><a href="#cb146-28" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in identifying over-expressed interactions:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-29"><a href="#cb146-29" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-30"><a href="#cb146-30" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-31"><a href="#cb146-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-32"><a href="#cb146-32" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Projecting data onto PPI network...&quot;</span>)</span>
-<span id="cb146-33"><a href="#cb146-33" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">projectData</span>(cellchat, PPI.human)</span>
-<span id="cb146-34"><a href="#cb146-34" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-35"><a href="#cb146-35" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in projecting data onto PPI network:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-36"><a href="#cb146-36" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-37"><a href="#cb146-37" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-38"><a href="#cb146-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-39"><a href="#cb146-39" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Computing communication probabilities...&quot;</span>)</span>
-<span id="cb146-40"><a href="#cb146-40" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">computeCommunProb</span>(cellchat)</span>
-<span id="cb146-41"><a href="#cb146-41" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-42"><a href="#cb146-42" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in computing communication probabilities:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-43"><a href="#cb146-43" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-44"><a href="#cb146-44" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-45"><a href="#cb146-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-46"><a href="#cb146-46" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Filtering communications with minimum cell threshold...&quot;</span>)</span>
-<span id="cb146-47"><a href="#cb146-47" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">filterCommunication</span>(cellchat, <span class="at">min.cells =</span> <span class="dv">10</span>)</span>
-<span id="cb146-48"><a href="#cb146-48" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-49"><a href="#cb146-49" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in filtering communications:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-50"><a href="#cb146-50" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-51"><a href="#cb146-51" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-52"><a href="#cb146-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-53"><a href="#cb146-53" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Computing communication probabilities for pathways...&quot;</span>)</span>
-<span id="cb146-54"><a href="#cb146-54" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">computeCommunProbPathway</span>(cellchat)</span>
-<span id="cb146-55"><a href="#cb146-55" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-56"><a href="#cb146-56" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in computing communication probabilities for pathways:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-57"><a href="#cb146-57" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-58"><a href="#cb146-58" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-59"><a href="#cb146-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-60"><a href="#cb146-60" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Aggregating network data...&quot;</span>)</span>
-<span id="cb146-61"><a href="#cb146-61" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">aggregateNet</span>(cellchat)</span>
-<span id="cb146-62"><a href="#cb146-62" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-63"><a href="#cb146-63" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in aggregating network data:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-64"><a href="#cb146-64" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-65"><a href="#cb146-65" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-66"><a href="#cb146-66" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-67"><a href="#cb146-67" aria-hidden="true" tabindex="-1"></a>    groupSize <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">table</span>(cellchat<span class="sc">@</span>idents))</span>
-<span id="cb146-68"><a href="#cb146-68" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing interaction counts in a circle plot...&quot;</span>)</span>
-<span id="cb146-69"><a href="#cb146-69" aria-hidden="true" tabindex="-1"></a>    <span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">5</span>, <span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fl">0.1</span>, <span class="at">xpd =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb146-70"><a href="#cb146-70" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_circle</span>(cellchat<span class="sc">@</span>net<span class="sc">$</span>count, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">label.edge =</span> F, <span class="at">title.name =</span> <span class="st">&quot;Number of interactions&quot;</span>)</span>
-<span id="cb146-71"><a href="#cb146-71" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb146-72"><a href="#cb146-72" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing interaction weights in a circle plot...&quot;</span>)</span>
-<span id="cb146-73"><a href="#cb146-73" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_circle</span>(cellchat<span class="sc">@</span>net<span class="sc">$</span>weight, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">label.edge =</span> F, <span class="at">title.name =</span> <span class="st">&quot;Interaction weights/strength&quot;</span>)</span>
-<span id="cb146-74"><a href="#cb146-74" aria-hidden="true" tabindex="-1"></a>    </span>
-<span id="cb146-75"><a href="#cb146-75" aria-hidden="true" tabindex="-1"></a>    mat <span class="ot">&lt;-</span> cellchat<span class="sc">@</span>net<span class="sc">$</span>weight</span>
-<span id="cb146-76"><a href="#cb146-76" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-77"><a href="#cb146-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in visualizing interaction counts or weights:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-78"><a href="#cb146-78" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-79"><a href="#cb146-79" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-80"><a href="#cb146-80" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-81"><a href="#cb146-81" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing individual rows of the interaction matrix in circle plots...&quot;</span>)</span>
-<span id="cb146-82"><a href="#cb146-82" aria-hidden="true" tabindex="-1"></a>    <span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">2</span>), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">5</span>, <span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fl">0.1</span>, <span class="at">xpd =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb146-83"><a href="#cb146-83" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="fu">nrow</span>(mat)) {</span>
-<span id="cb146-84"><a href="#cb146-84" aria-hidden="true" tabindex="-1"></a>      <span class="fu">print</span>(<span class="fu">paste</span>(<span class="st">&quot;Visualizing interaction for:&quot;</span>, <span class="fu">rownames</span>(mat)[i]))</span>
-<span id="cb146-85"><a href="#cb146-85" aria-hidden="true" tabindex="-1"></a>      mat2 <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="dv">0</span>, <span class="at">nrow =</span> <span class="fu">nrow</span>(mat), <span class="at">ncol =</span> <span class="fu">ncol</span>(mat), <span class="at">dimnames =</span> <span class="fu">dimnames</span>(mat))</span>
-<span id="cb146-86"><a href="#cb146-86" aria-hidden="true" tabindex="-1"></a>      mat2[i, ] <span class="ot">&lt;-</span> mat[i, ]</span>
-<span id="cb146-87"><a href="#cb146-87" aria-hidden="true" tabindex="-1"></a>      <span class="fu">netVisual_circle</span>(mat2, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">edge.weight.max =</span> <span class="fu">max</span>(mat), <span class="at">title.name =</span> <span class="fu">rownames</span>(mat)[i])</span>
-<span id="cb146-88"><a href="#cb146-88" aria-hidden="true" tabindex="-1"></a>    }</span>
-<span id="cb146-89"><a href="#cb146-89" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-90"><a href="#cb146-90" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in visualizing individual rows of the interaction matrix:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-91"><a href="#cb146-91" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-92"><a href="#cb146-92" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-93"><a href="#cb146-93" aria-hidden="true" tabindex="-1"></a>  pathways.show <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;WNT&quot;</span>)</span>
-<span id="cb146-94"><a href="#cb146-94" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-95"><a href="#cb146-95" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-96"><a href="#cb146-96" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating hierarchy plot for specified pathways...&quot;</span>)</span>
-<span id="cb146-97"><a href="#cb146-97" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;hierarchy_plot.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
-<span id="cb146-98"><a href="#cb146-98" aria-hidden="true" tabindex="-1"></a>    vertex.receiver <span class="ot">=</span> <span class="fu">seq</span>(<span class="dv">1</span>, <span class="dv">4</span>) <span class="co"># a numeric vector</span></span>
-<span id="cb146-99"><a href="#cb146-99" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">vertex.receiver =</span> vertex.receiver)</span>
-<span id="cb146-100"><a href="#cb146-100" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
-<span id="cb146-101"><a href="#cb146-101" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-102"><a href="#cb146-102" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating hierarchy plot:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-103"><a href="#cb146-103" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-104"><a href="#cb146-104" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-105"><a href="#cb146-105" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-106"><a href="#cb146-106" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating circle plot for specified pathways...&quot;</span>)</span>
-<span id="cb146-107"><a href="#cb146-107" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;circle_plot.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
-<span id="cb146-108"><a href="#cb146-108" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">layout =</span> <span class="st">&quot;circle&quot;</span>)</span>
-<span id="cb146-109"><a href="#cb146-109" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
-<span id="cb146-110"><a href="#cb146-110" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-111"><a href="#cb146-111" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating circle plot:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-112"><a href="#cb146-112" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-113"><a href="#cb146-113" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-114"><a href="#cb146-114" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-115"><a href="#cb146-115" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating chord diagram for specified pathways...&quot;</span>)</span>
-<span id="cb146-116"><a href="#cb146-116" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;chord_diagram.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
-<span id="cb146-117"><a href="#cb146-117" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">layout =</span> <span class="st">&quot;chord&quot;</span>)</span>
-<span id="cb146-118"><a href="#cb146-118" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
-<span id="cb146-119"><a href="#cb146-119" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-120"><a href="#cb146-120" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating chord diagram:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-121"><a href="#cb146-121" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-122"><a href="#cb146-122" aria-hidden="true" tabindex="-1"></a>  </span>
-<span id="cb146-123"><a href="#cb146-123" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
-<span id="cb146-124"><a href="#cb146-124" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating heatmap for specified pathways...&quot;</span>)</span>
-<span id="cb146-125"><a href="#cb146-125" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;heatmap.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
-<span id="cb146-126"><a href="#cb146-126" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_heatmap</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">color.heatmap =</span> <span class="st">&quot;Reds&quot;</span>)</span>
-<span id="cb146-127"><a href="#cb146-127" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
-<span id="cb146-128"><a href="#cb146-128" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
-<span id="cb146-129"><a href="#cb146-129" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating heatmap:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
-<span id="cb146-130"><a href="#cb146-130" aria-hidden="true" tabindex="-1"></a>  })</span>
-<span id="cb146-131"><a href="#cb146-131" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<div class="sourceCode" id="cb152"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb152-1"><a href="#cb152-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the CellChat database for human</span></span>
+<span id="cb152-2"><a href="#cb152-2" aria-hidden="true" tabindex="-1"></a>CellChatDB <span class="ot">&lt;-</span> CellChatDB.human</span>
+<span id="cb152-3"><a href="#cb152-3" aria-hidden="true" tabindex="-1"></a>cellchat_bmmc<span class="sc">@</span>DB <span class="ot">&lt;-</span> CellChatDB</span>
+<span id="cb152-4"><a href="#cb152-4" aria-hidden="true" tabindex="-1"></a>cellchat_cd34<span class="sc">@</span>DB <span class="ot">&lt;-</span> CellChatDB</span>
+<span id="cb152-5"><a href="#cb152-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb152-6"><a href="#cb152-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb152-7"><a href="#cb152-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Preprocess the expression data and compute communication probabilities.</span></span>
+<span id="cb152-8"><a href="#cb152-8" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">NOTE</span><span class="co">: `for (cellchat in list(...))` binds a COPY each iteration, so every</span></span>
+<span id="cb152-9"><a href="#cb152-9" aria-hidden="true" tabindex="-1"></a><span class="co"># `cellchat &lt;- ...` below would be discarded at the end of the iteration and the</span></span>
+<span id="cb152-10"><a href="#cb152-10" aria-hidden="true" tabindex="-1"></a><span class="co"># named objects would keep only their @DB slot. We iterate over a named list and</span></span>
+<span id="cb152-11"><a href="#cb152-11" aria-hidden="true" tabindex="-1"></a><span class="co"># write the processed object back so the inferred results actually persist.</span></span>
+<span id="cb152-12"><a href="#cb152-12" aria-hidden="true" tabindex="-1"></a>cellchat_list <span class="ot">&lt;-</span> <span class="fu">list</span>(<span class="at">BMMC =</span> cellchat_bmmc, <span class="at">CD34 =</span> cellchat_cd34)</span>
+<span id="cb152-13"><a href="#cb152-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb152-14"><a href="#cb152-14" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (grp <span class="cf">in</span> <span class="fu">names</span>(cellchat_list)) {</span>
+<span id="cb152-15"><a href="#cb152-15" aria-hidden="true" tabindex="-1"></a>  cellchat <span class="ot">&lt;-</span> cellchat_list[[grp]]</span>
+<span id="cb152-16"><a href="#cb152-16" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-17"><a href="#cb152-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-18"><a href="#cb152-18" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Subsetting data...&quot;</span>)</span>
+<span id="cb152-19"><a href="#cb152-19" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">subsetData</span>(cellchat)</span>
+<span id="cb152-20"><a href="#cb152-20" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-21"><a href="#cb152-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in subsetting data:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-22"><a href="#cb152-22" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-23"><a href="#cb152-23" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-24"><a href="#cb152-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-25"><a href="#cb152-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Identifying over-expressed genes...&quot;</span>)</span>
+<span id="cb152-26"><a href="#cb152-26" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">identifyOverExpressedGenes</span>(cellchat)</span>
+<span id="cb152-27"><a href="#cb152-27" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-28"><a href="#cb152-28" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in identifying over-expressed genes:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-29"><a href="#cb152-29" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-30"><a href="#cb152-30" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-31"><a href="#cb152-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-32"><a href="#cb152-32" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Identifying over-expressed interactions...&quot;</span>)</span>
+<span id="cb152-33"><a href="#cb152-33" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">identifyOverExpressedInteractions</span>(cellchat)</span>
+<span id="cb152-34"><a href="#cb152-34" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-35"><a href="#cb152-35" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in identifying over-expressed interactions:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-36"><a href="#cb152-36" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-37"><a href="#cb152-37" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-38"><a href="#cb152-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-39"><a href="#cb152-39" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Projecting data onto PPI network...&quot;</span>)</span>
+<span id="cb152-40"><a href="#cb152-40" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">projectData</span>(cellchat, PPI.human)</span>
+<span id="cb152-41"><a href="#cb152-41" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-42"><a href="#cb152-42" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in projecting data onto PPI network:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-43"><a href="#cb152-43" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-44"><a href="#cb152-44" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-45"><a href="#cb152-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-46"><a href="#cb152-46" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Computing communication probabilities...&quot;</span>)</span>
+<span id="cb152-47"><a href="#cb152-47" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">computeCommunProb</span>(cellchat)</span>
+<span id="cb152-48"><a href="#cb152-48" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-49"><a href="#cb152-49" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in computing communication probabilities:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-50"><a href="#cb152-50" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-51"><a href="#cb152-51" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-52"><a href="#cb152-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-53"><a href="#cb152-53" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Filtering communications with minimum cell threshold...&quot;</span>)</span>
+<span id="cb152-54"><a href="#cb152-54" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">filterCommunication</span>(cellchat, <span class="at">min.cells =</span> <span class="dv">10</span>)</span>
+<span id="cb152-55"><a href="#cb152-55" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-56"><a href="#cb152-56" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in filtering communications:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-57"><a href="#cb152-57" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-58"><a href="#cb152-58" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-59"><a href="#cb152-59" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-60"><a href="#cb152-60" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Computing communication probabilities for pathways...&quot;</span>)</span>
+<span id="cb152-61"><a href="#cb152-61" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">computeCommunProbPathway</span>(cellchat)</span>
+<span id="cb152-62"><a href="#cb152-62" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-63"><a href="#cb152-63" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in computing communication probabilities for pathways:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-64"><a href="#cb152-64" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-65"><a href="#cb152-65" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-66"><a href="#cb152-66" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-67"><a href="#cb152-67" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Aggregating network data...&quot;</span>)</span>
+<span id="cb152-68"><a href="#cb152-68" aria-hidden="true" tabindex="-1"></a>    cellchat <span class="ot">&lt;-</span> <span class="fu">aggregateNet</span>(cellchat)</span>
+<span id="cb152-69"><a href="#cb152-69" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-70"><a href="#cb152-70" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in aggregating network data:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-71"><a href="#cb152-71" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-72"><a href="#cb152-72" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-73"><a href="#cb152-73" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-74"><a href="#cb152-74" aria-hidden="true" tabindex="-1"></a>    groupSize <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">table</span>(cellchat<span class="sc">@</span>idents))</span>
+<span id="cb152-75"><a href="#cb152-75" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing interaction counts in a circle plot...&quot;</span>)</span>
+<span id="cb152-76"><a href="#cb152-76" aria-hidden="true" tabindex="-1"></a>    <span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">5</span>, <span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fl">0.1</span>, <span class="at">xpd =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb152-77"><a href="#cb152-77" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_circle</span>(cellchat<span class="sc">@</span>net<span class="sc">$</span>count, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">label.edge =</span> F, <span class="at">title.name =</span> <span class="st">&quot;Number of interactions&quot;</span>)</span>
+<span id="cb152-78"><a href="#cb152-78" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb152-79"><a href="#cb152-79" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing interaction weights in a circle plot...&quot;</span>)</span>
+<span id="cb152-80"><a href="#cb152-80" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_circle</span>(cellchat<span class="sc">@</span>net<span class="sc">$</span>weight, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">label.edge =</span> F, <span class="at">title.name =</span> <span class="st">&quot;Interaction weights/strength&quot;</span>)</span>
+<span id="cb152-81"><a href="#cb152-81" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb152-82"><a href="#cb152-82" aria-hidden="true" tabindex="-1"></a>    mat <span class="ot">&lt;-</span> cellchat<span class="sc">@</span>net<span class="sc">$</span>weight</span>
+<span id="cb152-83"><a href="#cb152-83" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-84"><a href="#cb152-84" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in visualizing interaction counts or weights:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-85"><a href="#cb152-85" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-86"><a href="#cb152-86" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-87"><a href="#cb152-87" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-88"><a href="#cb152-88" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Visualizing individual rows of the interaction matrix in circle plots...&quot;</span>)</span>
+<span id="cb152-89"><a href="#cb152-89" aria-hidden="true" tabindex="-1"></a>    <span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">2</span>), <span class="at">mar =</span> <span class="fu">c</span>(<span class="dv">5</span>, <span class="dv">4</span>, <span class="dv">4</span>, <span class="dv">2</span>) <span class="sc">+</span> <span class="fl">0.1</span>, <span class="at">xpd =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb152-90"><a href="#cb152-90" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> (i <span class="cf">in</span> <span class="dv">1</span><span class="sc">:</span><span class="fu">nrow</span>(mat)) {</span>
+<span id="cb152-91"><a href="#cb152-91" aria-hidden="true" tabindex="-1"></a>      <span class="fu">print</span>(<span class="fu">paste</span>(<span class="st">&quot;Visualizing interaction for:&quot;</span>, <span class="fu">rownames</span>(mat)[i]))</span>
+<span id="cb152-92"><a href="#cb152-92" aria-hidden="true" tabindex="-1"></a>      mat2 <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="dv">0</span>, <span class="at">nrow =</span> <span class="fu">nrow</span>(mat), <span class="at">ncol =</span> <span class="fu">ncol</span>(mat), <span class="at">dimnames =</span> <span class="fu">dimnames</span>(mat))</span>
+<span id="cb152-93"><a href="#cb152-93" aria-hidden="true" tabindex="-1"></a>      mat2[i, ] <span class="ot">&lt;-</span> mat[i, ]</span>
+<span id="cb152-94"><a href="#cb152-94" aria-hidden="true" tabindex="-1"></a>      <span class="fu">netVisual_circle</span>(mat2, <span class="at">vertex.weight =</span> groupSize, <span class="at">weight.scale =</span> T, <span class="at">edge.weight.max =</span> <span class="fu">max</span>(mat), <span class="at">title.name =</span> <span class="fu">rownames</span>(mat)[i])</span>
+<span id="cb152-95"><a href="#cb152-95" aria-hidden="true" tabindex="-1"></a>    }</span>
+<span id="cb152-96"><a href="#cb152-96" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-97"><a href="#cb152-97" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in visualizing individual rows of the interaction matrix:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-98"><a href="#cb152-98" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-99"><a href="#cb152-99" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-100"><a href="#cb152-100" aria-hidden="true" tabindex="-1"></a>  pathways.show <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;WNT&quot;</span>)</span>
+<span id="cb152-101"><a href="#cb152-101" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-102"><a href="#cb152-102" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-103"><a href="#cb152-103" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating hierarchy plot for specified pathways...&quot;</span>)</span>
+<span id="cb152-104"><a href="#cb152-104" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;hierarchy_plot.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
+<span id="cb152-105"><a href="#cb152-105" aria-hidden="true" tabindex="-1"></a>    vertex.receiver <span class="ot">=</span> <span class="fu">seq</span>(<span class="dv">1</span>, <span class="dv">4</span>) <span class="co"># a numeric vector</span></span>
+<span id="cb152-106"><a href="#cb152-106" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">vertex.receiver =</span> vertex.receiver)</span>
+<span id="cb152-107"><a href="#cb152-107" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
+<span id="cb152-108"><a href="#cb152-108" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-109"><a href="#cb152-109" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating hierarchy plot:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-110"><a href="#cb152-110" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-111"><a href="#cb152-111" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-112"><a href="#cb152-112" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-113"><a href="#cb152-113" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating circle plot for specified pathways...&quot;</span>)</span>
+<span id="cb152-114"><a href="#cb152-114" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;circle_plot.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
+<span id="cb152-115"><a href="#cb152-115" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">layout =</span> <span class="st">&quot;circle&quot;</span>)</span>
+<span id="cb152-116"><a href="#cb152-116" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
+<span id="cb152-117"><a href="#cb152-117" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-118"><a href="#cb152-118" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating circle plot:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-119"><a href="#cb152-119" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-120"><a href="#cb152-120" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-121"><a href="#cb152-121" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-122"><a href="#cb152-122" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating chord diagram for specified pathways...&quot;</span>)</span>
+<span id="cb152-123"><a href="#cb152-123" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;chord_diagram.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
+<span id="cb152-124"><a href="#cb152-124" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_aggregate</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">layout =</span> <span class="st">&quot;chord&quot;</span>)</span>
+<span id="cb152-125"><a href="#cb152-125" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
+<span id="cb152-126"><a href="#cb152-126" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-127"><a href="#cb152-127" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating chord diagram:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-128"><a href="#cb152-128" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-129"><a href="#cb152-129" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb152-130"><a href="#cb152-130" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tryCatch</span>({</span>
+<span id="cb152-131"><a href="#cb152-131" aria-hidden="true" tabindex="-1"></a>    <span class="fu">print</span>(<span class="st">&quot;Creating heatmap for specified pathways...&quot;</span>)</span>
+<span id="cb152-132"><a href="#cb152-132" aria-hidden="true" tabindex="-1"></a>    <span class="fu">svg</span>(<span class="st">&quot;heatmap.svg&quot;</span>, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">8</span>)</span>
+<span id="cb152-133"><a href="#cb152-133" aria-hidden="true" tabindex="-1"></a>    <span class="fu">netVisual_heatmap</span>(cellchat, <span class="at">signaling =</span> pathways.show, <span class="at">color.heatmap =</span> <span class="st">&quot;Reds&quot;</span>)</span>
+<span id="cb152-134"><a href="#cb152-134" aria-hidden="true" tabindex="-1"></a>    <span class="fu">dev.off</span>()</span>
+<span id="cb152-135"><a href="#cb152-135" aria-hidden="true" tabindex="-1"></a>  }, <span class="at">error =</span> <span class="cf">function</span>(e) {</span>
+<span id="cb152-136"><a href="#cb152-136" aria-hidden="true" tabindex="-1"></a>    <span class="fu">cat</span>(<span class="st">&quot;Error in creating heatmap:&quot;</span>, e<span class="sc">$</span>message, <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb152-137"><a href="#cb152-137" aria-hidden="true" tabindex="-1"></a>  })</span>
+<span id="cb152-138"><a href="#cb152-138" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb152-139"><a href="#cb152-139" aria-hidden="true" tabindex="-1"></a>  <span class="co"># persist the fully-processed object for this group</span></span>
+<span id="cb152-140"><a href="#cb152-140" aria-hidden="true" tabindex="-1"></a>  cellchat_list[[grp]] <span class="ot">&lt;-</span> cellchat</span>
+<span id="cb152-141"><a href="#cb152-141" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
 <pre><code>## [1] &quot;Subsetting data...&quot;
 ## [1] &quot;Identifying over-expressed genes...&quot;
 ## [1] &quot;Identifying over-expressed interactions...&quot;
 ## [1] &quot;Projecting data onto PPI network...&quot;
 ## [1] &quot;Computing communication probabilities...&quot;
 ## triMean is used for calculating the average gene expression per cell group. 
-## [1] &quot;&gt;&gt;&gt; Run CellChat on sc/snRNA-seq data &lt;&lt;&lt; [2026-08-19 16:19:08]&quot;
-## [1] &quot;&gt;&gt;&gt; CellChat inference is done. Parameter values are stored in `object@options$parameter` &lt;&lt;&lt; [2026-08-19 16:23:12]&quot;
+## [1] &quot;&gt;&gt;&gt; Run CellChat on sc/snRNA-seq data &lt;&lt;&lt; [2026-08-19 21:00:57]&quot;
+## [1] &quot;&gt;&gt;&gt; CellChat inference is done. Parameter values are stored in `object@options$parameter` &lt;&lt;&lt; [2026-08-19 21:05:05]&quot;
 ## [1] &quot;Filtering communications with minimum cell threshold...&quot;
 ## [1] &quot;Computing communication probabilities for pathways...&quot;
 ## [1] &quot;Aggregating network data...&quot;
@@ -4310,9 +4331,10 @@ targeting cancer stem cells.</p>
 ## [1] &quot;Projecting data onto PPI network...&quot;
 ## [1] &quot;Computing communication probabilities...&quot;
 ## triMean is used for calculating the average gene expression per cell group. 
-## [1] &quot;&gt;&gt;&gt; Run CellChat on sc/snRNA-seq data &lt;&lt;&lt; [2026-08-19 16:23:58]&quot;
-## [1] &quot;&gt;&gt;&gt; CellChat inference is done. Parameter values are stored in `object@options$parameter` &lt;&lt;&lt; [2026-08-19 16:28:00]&quot;
+## [1] &quot;&gt;&gt;&gt; Run CellChat on sc/snRNA-seq data &lt;&lt;&lt; [2026-08-19 21:05:36]&quot;
+## [1] &quot;&gt;&gt;&gt; CellChat inference is done. Parameter values are stored in `object@options$parameter` &lt;&lt;&lt; [2026-08-19 21:09:15]&quot;
 ## [1] &quot;Filtering communications with minimum cell threshold...&quot;
+## The cell-cell communication related with the following cell groups are excluded due to the few number of cells:  CD8_T 
 ## [1] &quot;Computing communication probabilities for pathways...&quot;
 ## [1] &quot;Aggregating network data...&quot;
 ## [1] &quot;Visualizing interaction counts in a circle plot...&quot;</code></pre>
@@ -4342,311 +4364,91 @@ targeting cancer stem cells.</p>
 ## Error in creating chord diagram: There is no significant communication of WNT 
 ## [1] &quot;Creating heatmap for specified pathways...&quot;
 ## Error in creating heatmap: subscript out of bounds</code></pre>
-<div class="sourceCode" id="cb184"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb184-1"><a href="#cb184-1" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(<span class="st">&quot;Process completed for all cellchat objects.&quot;</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb190"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb190-1"><a href="#cb190-1" aria-hidden="true" tabindex="-1"></a><span class="co"># recover the processed objects under their original names</span></span>
+<span id="cb190-2"><a href="#cb190-2" aria-hidden="true" tabindex="-1"></a>cellchat_bmmc <span class="ot">&lt;-</span> cellchat_list<span class="sc">$</span>BMMC</span>
+<span id="cb190-3"><a href="#cb190-3" aria-hidden="true" tabindex="-1"></a>cellchat_cd34 <span class="ot">&lt;-</span> cellchat_list<span class="sc">$</span>CD34</span>
+<span id="cb190-4"><a href="#cb190-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb190-5"><a href="#cb190-5" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(<span class="st">&quot;Process completed for all cellchat objects.&quot;</span>)</span></code></pre></div>
 <pre><code>## [1] &quot;Process completed for all cellchat objects.&quot;</code></pre>
+<div class="sourceCode" id="cb192"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb192-1"><a href="#cb192-1" aria-hidden="true" tabindex="-1"></a><span class="co"># sanity check: the inference must have persisted</span></span>
+<span id="cb192-2"><a href="#cb192-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="sc">!</span><span class="fu">is.null</span>(cellchat_bmmc<span class="sc">@</span>net<span class="sc">$</span>count), <span class="sc">!</span><span class="fu">is.null</span>(cellchat_cd34<span class="sc">@</span>net<span class="sc">$</span>count))</span>
+<span id="cb192-3"><a href="#cb192-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;BMMC inferred pathways:&quot;</span>, <span class="fu">length</span>(cellchat_bmmc<span class="sc">@</span>netP<span class="sc">$</span>pathways),</span>
+<span id="cb192-4"><a href="#cb192-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;| CD34 inferred pathways:&quot;</span>, <span class="fu">length</span>(cellchat_cd34<span class="sc">@</span>netP<span class="sc">$</span>pathways), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## BMMC inferred pathways: 23 | CD34 inferred pathways: 12</code></pre>
 <h2 id="common-pathway">Common pathway</h2>
-<div class="sourceCode" id="cb186"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb186-1"><a href="#cb186-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Get the signaling pathways in each group</span></span>
-<span id="cb186-2"><a href="#cb186-2" aria-hidden="true" tabindex="-1"></a>pathways_bmmc <span class="ot">&lt;-</span> cellchat_bmmc<span class="sc">@</span>DB[[<span class="st">&quot;interaction&quot;</span>]][[<span class="st">&quot;pathway_name&quot;</span>]]</span>
-<span id="cb186-3"><a href="#cb186-3" aria-hidden="true" tabindex="-1"></a>pathways_cd34 <span class="ot">&lt;-</span> cellchat_cd34<span class="sc">@</span>DB[[<span class="st">&quot;interaction&quot;</span>]][[<span class="st">&quot;pathway_name&quot;</span>]]</span>
-<span id="cb186-4"><a href="#cb186-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb186-5"><a href="#cb186-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the common pathways</span></span>
-<span id="cb186-6"><a href="#cb186-6" aria-hidden="true" tabindex="-1"></a>common_pathways <span class="ot">&lt;-</span> <span class="fu">intersect</span>(pathways_bmmc, pathways_cd34)</span>
-<span id="cb186-7"><a href="#cb186-7" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(common_pathways)</span></code></pre></div>
-<pre><code>##   [1] &quot;TGFb&quot;         &quot;BMP&quot;          &quot;BMP10&quot;        &quot;GDF&quot;          &quot;MSTN&quot;        
-##   [6] &quot;AMH&quot;          &quot;GDNF&quot;         &quot;NODAL&quot;        &quot;ACTIVIN&quot;      &quot;WNT&quot;         
-##  [11] &quot;ncWNT&quot;        &quot;EGF&quot;          &quot;NRG&quot;          &quot;FGF&quot;          &quot;PDGF&quot;        
-##  [16] &quot;VEGF&quot;         &quot;IGF&quot;          &quot;INSULIN&quot;      &quot;APELIN&quot;       &quot;HH&quot;          
-##  [21] &quot;CCL&quot;          &quot;CXCL&quot;         &quot;MIF&quot;          &quot;CX3C&quot;         &quot;XCR&quot;         
-##  [26] &quot;IL2&quot;          &quot;IL4&quot;          &quot;IL6&quot;          &quot;IL12&quot;         &quot;LIFR&quot;        
-##  [31] &quot;OSM&quot;          &quot;IL10&quot;         &quot;IL1&quot;          &quot;IL17&quot;         &quot;CSF&quot;         
-##  [36] &quot;IL16&quot;         &quot;EPO&quot;          &quot;GH&quot;           &quot;PRL&quot;          &quot;THPO&quot;        
-##  [41] &quot;CSF3&quot;         &quot;IFN-I&quot;        &quot;IFN-II&quot;       &quot;TNF&quot;          &quot;LT&quot;          
-##  [46] &quot;LIGHT&quot;        &quot;FASLG&quot;        &quot;VEGI&quot;         &quot;TRAIL&quot;        &quot;EDA&quot;         
-##  [51] &quot;NGF&quot;          &quot;RANKL&quot;        &quot;TWEAK&quot;        &quot;CD70&quot;         &quot;CD30&quot;        
-##  [56] &quot;CD137&quot;        &quot;OX40&quot;         &quot;GITRL&quot;        &quot;APRIL&quot;        &quot;BAFF&quot;        
-##  [61] &quot;CD40&quot;         &quot;SPP1&quot;         &quot;ADIPONECTIN&quot;  &quot;RESISTIN&quot;     &quot;VISFATIN&quot;    
-##  [66] &quot;ANGPTL&quot;       &quot;ANGPT&quot;        &quot;MK&quot;           &quot;PTN&quot;          &quot;PERIOSTIN&quot;   
-##  [71] &quot;AGT&quot;          &quot;GPR&quot;          &quot;BRADYKININ&quot;   &quot;COMPLEMENT&quot;   &quot;CCK&quot;         
-##  [76] &quot;EDN&quot;          &quot;GALANIN&quot;      &quot;GHRELIN&quot;      &quot;KISS1&quot;        &quot;MELANOCORTIN&quot;
-##  [81] &quot;NMU&quot;          &quot;NPFF&quot;         &quot;NPY&quot;          &quot;NPW-B&quot;        &quot;NTS&quot;         
-##  [86] &quot;OPIOID&quot;       &quot;HCRT&quot;         &quot;OXT&quot;          &quot;SOMATOSTATIN&quot; &quot;TAC&quot;         
-##  [91] &quot;UTS2&quot;         &quot;AVP&quot;          &quot;PRLH&quot;         &quot;PARs&quot;         &quot;PMCH&quot;        
-##  [96] &quot;PROK&quot;         &quot;PACAP&quot;        &quot;VIP&quot;          &quot;NPR1&quot;         &quot;NPR2&quot;        
-## [101] &quot;KIT&quot;          &quot;GIPR&quot;         &quot;FSH&quot;          &quot;LHB&quot;          &quot;TSH&quot;         
-## [106] &quot;NT&quot;           &quot;FLT3&quot;         &quot;HGF&quot;          &quot;SEMA3&quot;        &quot;CALCR&quot;       
-## [111] &quot;ANNEXIN&quot;      &quot;APJ&quot;          &quot;CRH&quot;          &quot;ENHO&quot;         &quot;GAS&quot;         
-## [116] &quot;GCG&quot;          &quot;GHRH&quot;         &quot;GNRH&quot;         &quot;GRN&quot;          &quot;GUCA&quot;        
-## [121] &quot;RLN&quot;          &quot;LEP&quot;          &quot;GALECTIN&quot;     &quot;NPS&quot;          &quot;NPVF&quot;        
-## [126] &quot;OSTN&quot;         &quot;PROS&quot;         &quot;PSAP&quot;         &quot;PTH&quot;          &quot;QRFP&quot;        
-## [131] &quot;CHEMERIN&quot;     &quot;SAA&quot;          &quot;UGRP1&quot;        &quot;SCT&quot;          &quot;SLURP&quot;       
-## [136] &quot;BTLA&quot;         &quot;TRH&quot;          &quot;UCN&quot;          &quot;UROTENSIN&quot;    &quot;BAG&quot;         
-## [141] &quot;COLLAGEN&quot;     &quot;FN1&quot;          &quot;LAMININ&quot;      &quot;CHAD&quot;         &quot;RELN&quot;        
-## [146] &quot;THBS&quot;         &quot;VTN&quot;          &quot;TENASCIN&quot;     &quot;NPNT&quot;         &quot;DSPP&quot;        
-## [151] &quot;VWF&quot;          &quot;BSP&quot;          &quot;DMP1&quot;         &quot;AGRN&quot;         &quot;HSPG&quot;        
-## [156] &quot;ADGRE5&quot;       &quot;ALCAM&quot;        &quot;ANXA1&quot;        &quot;APP&quot;          &quot;CADM&quot;        
-## [161] &quot;CD22&quot;         &quot;CD226&quot;        &quot;CD23&quot;         &quot;CD34&quot;         &quot;CD39&quot;        
-## [166] &quot;CD45&quot;         &quot;CD46&quot;         &quot;CD48&quot;         &quot;CD6&quot;          &quot;CD80&quot;        
-## [171] &quot;CD86&quot;         &quot;CD96&quot;         &quot;CD99&quot;         &quot;CDH&quot;          &quot;CDH1&quot;        
-## [176] &quot;CDH5&quot;         &quot;CEACAM&quot;       &quot;CLDN&quot;         &quot;CLEC&quot;         &quot;CNTN&quot;        
-## [181] &quot;CSPG4&quot;        &quot;DESMOSOME&quot;    &quot;EPGN&quot;         &quot;EPHA&quot;         &quot;EPHB&quot;        
-## [186] &quot;ESAM&quot;         &quot;GP1BA&quot;        &quot;ICAM&quot;         &quot;ICOS&quot;         &quot;ITGB2&quot;       
-## [191] &quot;JAM&quot;          &quot;L1CAM&quot;        &quot;LCK&quot;          &quot;MADCAM&quot;       &quot;MAG&quot;         
-## [196] &quot;MHC-I&quot;        &quot;MHC-II&quot;       &quot;MPZ&quot;          &quot;NCAM&quot;         &quot;NECTIN&quot;      
-## [201] &quot;NEGR&quot;         &quot;NGL&quot;          &quot;NKG2D&quot;        &quot;NOTCH&quot;        &quot;NRXN&quot;        
-## [206] &quot;OCLN&quot;         &quot;PD-L1&quot;        &quot;PDL2&quot;         &quot;PECAM1&quot;       &quot;PTPRM&quot;       
-## [211] &quot;PVR&quot;          &quot;SELE&quot;         &quot;SELL&quot;         &quot;SELPLG&quot;       &quot;SEMA4&quot;       
-## [216] &quot;SEMA5&quot;        &quot;SEMA6&quot;        &quot;SEMA7&quot;        &quot;SN&quot;           &quot;THY1&quot;        
-## [221] &quot;TIGIT&quot;        &quot;VCAM&quot;         &quot;VISTA&quot;</code></pre>
+<div class="sourceCode" id="cb194"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb194-1"><a href="#cb194-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Signalling pathways INFERRED FROM THE DATA.</span></span>
+<span id="cb194-2"><a href="#cb194-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Note: cellchat@DB holds the reference CellChatDB catalogue, which is identical</span></span>
+<span id="cb194-3"><a href="#cb194-3" aria-hidden="true" tabindex="-1"></a><span class="co"># for both objects and would yield the full database rather than our results.</span></span>
+<span id="cb194-4"><a href="#cb194-4" aria-hidden="true" tabindex="-1"></a><span class="co"># The significant, data-derived pathways live in @netP$pathways.</span></span>
+<span id="cb194-5"><a href="#cb194-5" aria-hidden="true" tabindex="-1"></a>pathways_bmmc <span class="ot">&lt;-</span> cellchat_bmmc<span class="sc">@</span>netP<span class="sc">$</span>pathways</span>
+<span id="cb194-6"><a href="#cb194-6" aria-hidden="true" tabindex="-1"></a>pathways_cd34 <span class="ot">&lt;-</span> cellchat_cd34<span class="sc">@</span>netP<span class="sc">$</span>pathways</span>
+<span id="cb194-7"><a href="#cb194-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb194-8"><a href="#cb194-8" aria-hidden="true" tabindex="-1"></a>common_pathways <span class="ot">&lt;-</span> <span class="fu">intersect</span>(pathways_bmmc, pathways_cd34)</span>
+<span id="cb194-9"><a href="#cb194-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb194-10"><a href="#cb194-10" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Significant pathways in BMMC:&quot;</span>, <span class="fu">length</span>(pathways_bmmc), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## Significant pathways in BMMC: 23</code></pre>
+<div class="sourceCode" id="cb196"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb196-1"><a href="#cb196-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Significant pathways in CD34:&quot;</span>, <span class="fu">length</span>(pathways_cd34), <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## Significant pathways in CD34: 12</code></pre>
+<div class="sourceCode" id="cb198"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb198-1"><a href="#cb198-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;Shared by both groups:       &quot;</span>, <span class="fu">length</span>(common_pathways), <span class="st">&quot;</span><span class="sc">\n\n</span><span class="st">&quot;</span>)</span></code></pre></div>
+<pre><code>## Shared by both groups:        10</code></pre>
+<div class="sourceCode" id="cb200"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb200-1"><a href="#cb200-1" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(common_pathways)</span></code></pre></div>
+<pre><code>##  [1] &quot;MIF&quot;      &quot;MHC-II&quot;   &quot;CD99&quot;     &quot;GALECTIN&quot; &quot;APP&quot;      &quot;RESISTIN&quot;
+##  [7] &quot;SELL&quot;     &quot;MK&quot;       &quot;SELPLG&quot;   &quot;ITGB2&quot;</code></pre>
+<div class="sourceCode" id="cb202"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb202-1"><a href="#cb202-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">BMMC-specific:</span><span class="sc">\n</span><span class="st">&quot;</span>); <span class="fu">print</span>(<span class="fu">setdiff</span>(pathways_bmmc, pathways_cd34))</span></code></pre></div>
+<pre><code>## 
+## BMMC-specific:</code></pre>
+<pre><code>##  [1] &quot;MHC-I&quot;   &quot;CLEC&quot;    &quot;ANNEXIN&quot; &quot;CD22&quot;    &quot;CD45&quot;    &quot;ICAM&quot;    &quot;LCK&quot;    
+##  [8] &quot;SEMA4&quot;   &quot;IL16&quot;    &quot;CD23&quot;    &quot;FLT3&quot;    &quot;PARs&quot;    &quot;BAG&quot;</code></pre>
+<div class="sourceCode" id="cb205"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb205-1"><a href="#cb205-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">&quot;</span><span class="sc">\n</span><span class="st">CD34-specific:</span><span class="sc">\n</span><span class="st">&quot;</span>); <span class="fu">print</span>(<span class="fu">setdiff</span>(pathways_cd34, pathways_bmmc))</span></code></pre></div>
+<pre><code>## 
+## CD34-specific:</code></pre>
+<pre><code>## [1] &quot;NEGR&quot; &quot;CDH&quot;</code></pre>
 <h2 id="interaction-and-interaction-strength">Interaction and
 Interaction Strength</h2>
-<div class="sourceCode" id="cb188"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb188-1"><a href="#cb188-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Get the signaling pathways in each group</span></span>
-<span id="cb188-2"><a href="#cb188-2" aria-hidden="true" tabindex="-1"></a>pathways_bmmc <span class="ot">&lt;-</span> cellchat_bmmc<span class="sc">@</span>DB[[<span class="st">&quot;interaction&quot;</span>]][[<span class="st">&quot;pathway_name&quot;</span>]]</span>
-<span id="cb188-3"><a href="#cb188-3" aria-hidden="true" tabindex="-1"></a>pathways_cd34 <span class="ot">&lt;-</span> cellchat_cd34<span class="sc">@</span>DB[[<span class="st">&quot;interaction&quot;</span>]][[<span class="st">&quot;pathway_name&quot;</span>]]</span>
-<span id="cb188-4"><a href="#cb188-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb188-5"><a href="#cb188-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Calculate the interaction frequency (assuming it&#39;s available as a count for each pathway)</span></span>
-<span id="cb188-6"><a href="#cb188-6" aria-hidden="true" tabindex="-1"></a>freq_bmmc <span class="ot">&lt;-</span> <span class="fu">table</span>(pathways_bmmc)</span>
-<span id="cb188-7"><a href="#cb188-7" aria-hidden="true" tabindex="-1"></a>freq_cd34 <span class="ot">&lt;-</span> <span class="fu">table</span>(pathways_cd34)</span>
-<span id="cb188-8"><a href="#cb188-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb188-9"><a href="#cb188-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the common pathways</span></span>
-<span id="cb188-10"><a href="#cb188-10" aria-hidden="true" tabindex="-1"></a>common_pathways <span class="ot">&lt;-</span> <span class="fu">intersect</span>(<span class="fu">names</span>(freq_bmmc), <span class="fu">names</span>(freq_cd34))</span>
-<span id="cb188-11"><a href="#cb188-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb188-12"><a href="#cb188-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a data frame to store the pathway and interaction frequencies</span></span>
-<span id="cb188-13"><a href="#cb188-13" aria-hidden="true" tabindex="-1"></a>common_pathway_strength <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
-<span id="cb188-14"><a href="#cb188-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">Pathway =</span> common_pathways,</span>
-<span id="cb188-15"><a href="#cb188-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">BMMC_Frequency =</span> <span class="fu">as.numeric</span>(freq_bmmc[common_pathways]),</span>
-<span id="cb188-16"><a href="#cb188-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">CD34_Frequency =</span> <span class="fu">as.numeric</span>(freq_cd34[common_pathways]),</span>
-<span id="cb188-17"><a href="#cb188-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">Average_Frequency =</span> <span class="fu">rowMeans</span>(<span class="fu">cbind</span>(<span class="fu">as.numeric</span>(freq_bmmc[common_pathways]), <span class="fu">as.numeric</span>(freq_cd34[common_pathways])))</span>
-<span id="cb188-18"><a href="#cb188-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb188-19"><a href="#cb188-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb188-20"><a href="#cb188-20" aria-hidden="true" tabindex="-1"></a>common_pathway_strength <span class="ot">&lt;-</span> common_pathway_strength <span class="sc">%&gt;%</span></span>
-<span id="cb188-21"><a href="#cb188-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(Average_Frequency))</span>
-<span id="cb188-22"><a href="#cb188-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb188-23"><a href="#cb188-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Display the table</span></span>
-<span id="cb188-24"><a href="#cb188-24" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(common_pathway_strength)</span></code></pre></div>
-<pre><code>##          Pathway BMMC_Frequency CD34_Frequency Average_Frequency
-## 1            WNT            320            320               320
-## 2       COLLAGEN            187            187               187
-## 3        LAMININ            143            143               143
-## 4            BMP             76             76                76
-## 5            CCL             66             66                66
-## 6            FGF             60             60                60
-## 7          MHC-I             42             42                42
-## 8          SEMA3             39             39                39
-## 9           EPHA             36             36                36
-## 10          PARs             35             35                35
-## 11          CXCL             34             34                34
-## 12         SLURP             32             32                32
-## 13         ncWNT             31             31                31
-## 14          THBS             30             30                30
-## 15      TENASCIN             28             28                28
-## 16         NOTCH             24             24                24
-## 17       ACTIVIN             20             20                20
-## 18           EGF             18             18                18
-## 19           NPY             18             18                18
-## 20         IFN-I             17             17                17
-## 21          EPHB             16             16                16
-## 22           RLN             16             16                16
-## 23        ANGPTL             15             15                15
-## 24        MHC-II             14             14                14
-## 25           FN1             13             13                13
-## 26           JAM             13             13                13
-## 27           NRG             13             13                13
-## 28         SEMA4             13             13                13
-## 29           IL1             12             12                12
-## 30         NODAL             12             12                12
-## 31        OPIOID             12             12                12
-## 32          TGFb             12             12                12
-## 33          VEGF             11             11                11
-## 34           IL4             10             10                10
-## 35        NECTIN             10             10                10
-## 36  SOMATOSTATIN             10             10                10
-## 37            MK              9              9                 9
-## 38          NRXN              9              9                 9
-## 39          SPP1              9              9                 9
-## 40         CALCR              8              8                 8
-## 41          ICAM              8              8                 8
-## 42           IGF              8              8                 8
-## 43          IL10              8              8                 8
-## 44           IL2              8              8                 8
-## 45           PTN              8              8                 8
-## 46    COMPLEMENT              7              7                 7
-## 47            NT              7              7                 7
-## 48         SEMA6              7              7                 7
-## 49          CLEC              6              6                 6
-## 50     DESMOSOME              6              6                 6
-## 51           EDN              6              6                 6
-## 52           GDF              6              6                 6
-## 53            HH              6              6                 6
-## 54          IL17              6              6                 6
-## 55          PDGF              6              6                 6
-## 56           UCN              6              6                 6
-## 57           VTN              6              6                 6
-## 58        CEACAM              5              5                 5
-## 59          CNTN              5              5                 5
-## 60       GALANIN              5              5                 5
-## 61          GDNF              5              5                 5
-## 62  MELANOCORTIN              5              5                 5
-## 63          NCAM              5              5                 5
-## 64           PTH              5              5                 5
-## 65         SEMA5              5              5                 5
-## 66         BMP10              4              4                 4
-## 67          CD23              4              4                 4
-## 68          CD39              4              4                 4
-## 69          CD40              4              4                 4
-## 70           CDH              4              4                 4
-## 71          GHRH              4              4                 4
-## 72          LIFR              4              4                 4
-## 73            LT              4              4                 4
-## 74           MIF              4              4                 4
-## 75          MSTN              4              4                 4
-## 76           NMU              4              4                 4
-## 77          PROK              4              4                 4
-## 78          SELL              4              4                 4
-## 79           TAC              4              4                 4
-## 80         ANGPT              3              3                 3
-## 81           AVP              3              3                 3
-## 82          BAFF              3              3                 3
-## 83          CD80              3              3                 3
-## 84          CD99              3              3                 3
-## 85          CDH1              3              3                 3
-## 86      GALECTIN              3              3                 3
-## 87           GAS              3              3                 3
-## 88           GCG              3              3                 3
-## 89            GH              3              3                 3
-## 90          ICOS              3              3                 3
-## 91          IL12              3              3                 3
-## 92           IL6              3              3                 3
-## 93         ITGB2              3              3                 3
-## 94         L1CAM              3              3                 3
-## 95           MPZ              3              3                 3
-## 96           NGL              3              3                 3
-## 97        SELPLG              3              3                 3
-## 98          THY1              3              3                 3
-## 99          VCAM              3              3                 3
-## 100          VWF              3              3                 3
-## 101  ADIPONECTIN              2              2                 2
-## 102          AGT              2              2                 2
-## 103          AMH              2              2                 2
-## 104      ANNEXIN              2              2                 2
-## 105        APRIL              2              2                 2
-## 106   BRADYKININ              2              2                 2
-## 107          BSP              2              2                 2
-## 108         CADM              2              2                 2
-## 109          CCK              2              2                 2
-## 110        CD226              2              2                 2
-## 111         CD45              2              2                 2
-## 112         CD86              2              2                 2
-## 113         CD96              2              2                 2
-## 114     CHEMERIN              2              2                 2
-## 115          CRH              2              2                 2
-## 116          CSF              2              2                 2
-## 117         DSPP              2              2                 2
-## 118          EDA              2              2                 2
-## 119          FSH              2              2                 2
-## 120         GIPR              2              2                 2
-## 121          GPR              2              2                 2
-## 122         GUCA              2              2                 2
-## 123         HCRT              2              2                 2
-## 124          LHB              2              2                 2
-## 125        LIGHT              2              2                 2
-## 126          NGF              2              2                 2
-## 127         NPFF              2              2                 2
-## 128         NPNT              2              2                 2
-## 129         NPR1              2              2                 2
-## 130         NPVF              2              2                 2
-## 131        NPW-B              2              2                 2
-## 132          NTS              2              2                 2
-## 133          OSM              2              2                 2
-## 134    PERIOSTIN              2              2                 2
-## 135         PMCH              2              2                 2
-## 136         PROS              2              2                 2
-## 137         PSAP              2              2                 2
-## 138          PVR              2              2                 2
-## 139        RANKL              2              2                 2
-## 140     RESISTIN              2              2                 2
-## 141         SELE              2              2                 2
-## 142        SEMA7              2              2                 2
-## 143        TIGIT              2              2                 2
-## 144          TNF              2              2                 2
-## 145          TSH              2              2                 2
-## 146    UROTENSIN              2              2                 2
-## 147          VIP              2              2                 2
-## 148     VISFATIN              2              2                 2
-## 149          XCR              2              2                 2
-## 150       ADGRE5              1              1                 1
-## 151         AGRN              1              1                 1
-## 152        ALCAM              1              1                 1
-## 153        ANXA1              1              1                 1
-## 154       APELIN              1              1                 1
-## 155          APJ              1              1                 1
-## 156          APP              1              1                 1
-## 157          BAG              1              1                 1
-## 158         BTLA              1              1                 1
-## 159        CD137              1              1                 1
-## 160         CD22              1              1                 1
-## 161         CD30              1              1                 1
-## 162         CD34              1              1                 1
-## 163         CD46              1              1                 1
-## 164         CD48              1              1                 1
-## 165          CD6              1              1                 1
-## 166         CD70              1              1                 1
-## 167         CDH5              1              1                 1
-## 168         CHAD              1              1                 1
-## 169         CLDN              1              1                 1
-## 170         CSF3              1              1                 1
-## 171        CSPG4              1              1                 1
-## 172         CX3C              1              1                 1
-## 173         DMP1              1              1                 1
-## 174         ENHO              1              1                 1
-## 175         EPGN              1              1                 1
-## 176          EPO              1              1                 1
-## 177         ESAM              1              1                 1
-## 178        FASLG              1              1                 1
-## 179         FLT3              1              1                 1
-## 180      GHRELIN              1              1                 1
-## 181        GITRL              1              1                 1
-## 182         GNRH              1              1                 1
-## 183        GP1BA              1              1                 1
-## 184          GRN              1              1                 1
-## 185          HGF              1              1                 1
-## 186         HSPG              1              1                 1
-## 187       IFN-II              1              1                 1
-## 188         IL16              1              1                 1
-## 189      INSULIN              1              1                 1
-## 190        KISS1              1              1                 1
-## 191          KIT              1              1                 1
-## 192          LCK              1              1                 1
-## 193          LEP              1              1                 1
-## 194       MADCAM              1              1                 1
-## 195          MAG              1              1                 1
-## 196         NEGR              1              1                 1
-## 197        NKG2D              1              1                 1
-## 198         NPR2              1              1                 1
-## 199          NPS              1              1                 1
-## 200         OCLN              1              1                 1
-## 201         OSTN              1              1                 1
-## 202         OX40              1              1                 1
-## 203          OXT              1              1                 1
-## 204        PACAP              1              1                 1
-## 205        PD-L1              1              1                 1
-## 206         PDL2              1              1                 1
-## 207       PECAM1              1              1                 1
-## 208          PRL              1              1                 1
-## 209         PRLH              1              1                 1
-## 210        PTPRM              1              1                 1
-## 211         QRFP              1              1                 1
-## 212         RELN              1              1                 1
-## 213          SAA              1              1                 1
-## 214          SCT              1              1                 1
-## 215           SN              1              1                 1
-## 216         THPO              1              1                 1
-## 217        TRAIL              1              1                 1
-## 218          TRH              1              1                 1
-## 219        TWEAK              1              1                 1
-## 220        UGRP1              1              1                 1
-## 221         UTS2              1              1                 1
-## 222         VEGI              1              1                 1
-## 223        VISTA              1              1                 1</code></pre>
+<div class="sourceCode" id="cb208"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb208-1"><a href="#cb208-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Aggregate number of interactions and interaction strength for each group.</span></span>
+<span id="cb208-2"><a href="#cb208-2" aria-hidden="true" tabindex="-1"></a><span class="co"># @net$count = inferred interaction counts, @net$weight = interaction strength.</span></span>
+<span id="cb208-3"><a href="#cb208-3" aria-hidden="true" tabindex="-1"></a>interaction_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb208-4"><a href="#cb208-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Group               =</span> <span class="fu">c</span>(<span class="st">&quot;BMMC&quot;</span>, <span class="st">&quot;CD34&quot;</span>),</span>
+<span id="cb208-5"><a href="#cb208-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Cell_Types          =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(cellchat_bmmc<span class="sc">@</span>net<span class="sc">$</span>count), <span class="fu">nrow</span>(cellchat_cd34<span class="sc">@</span>net<span class="sc">$</span>count)),</span>
+<span id="cb208-6"><a href="#cb208-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Total_Interactions  =</span> <span class="fu">c</span>(<span class="fu">sum</span>(cellchat_bmmc<span class="sc">@</span>net<span class="sc">$</span>count),  <span class="fu">sum</span>(cellchat_cd34<span class="sc">@</span>net<span class="sc">$</span>count)),</span>
+<span id="cb208-7"><a href="#cb208-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">Total_Strength      =</span> <span class="fu">c</span>(<span class="fu">sum</span>(cellchat_bmmc<span class="sc">@</span>net<span class="sc">$</span>weight), <span class="fu">sum</span>(cellchat_cd34<span class="sc">@</span>net<span class="sc">$</span>weight)),</span>
+<span id="cb208-8"><a href="#cb208-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">Signalling_Pathways =</span> <span class="fu">c</span>(<span class="fu">length</span>(pathways_bmmc), <span class="fu">length</span>(pathways_cd34))</span>
+<span id="cb208-9"><a href="#cb208-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb208-10"><a href="#cb208-10" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(interaction_summary)</span></code></pre></div>
+<pre><code>##   Group Cell_Types Total_Interactions Total_Strength Signalling_Pathways
+## 1  BMMC         16               2061      111.73806                  23
+## 2  CD34         16                622       28.54916                  12</code></pre>
+<p>Per-pathway communication strength for the pathways shared by both
+groups. Strength is the summed communication probability over all
+sender-receiver pairs in that pathway.</p>
+<div class="sourceCode" id="cb210"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb210-1"><a href="#cb210-1" aria-hidden="true" tabindex="-1"></a>pathway_strength <span class="ot">&lt;-</span> <span class="cf">function</span>(cc, paths) {</span>
+<span id="cb210-2"><a href="#cb210-2" aria-hidden="true" tabindex="-1"></a>  prob <span class="ot">&lt;-</span> cc<span class="sc">@</span>netP<span class="sc">$</span>prob</span>
+<span id="cb210-3"><a href="#cb210-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">vapply</span>(paths, <span class="cf">function</span>(p) {</span>
+<span id="cb210-4"><a href="#cb210-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(prob) <span class="sc">&amp;&amp;</span> p <span class="sc">%in%</span> <span class="fu">dimnames</span>(prob)[[<span class="dv">3</span>]]) <span class="fu">sum</span>(prob[, , p], <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span></span>
+<span id="cb210-5"><a href="#cb210-5" aria-hidden="true" tabindex="-1"></a>  }, <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
+<span id="cb210-6"><a href="#cb210-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb210-7"><a href="#cb210-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb210-8"><a href="#cb210-8" aria-hidden="true" tabindex="-1"></a>common_pathway_strength <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb210-9"><a href="#cb210-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">Pathway       =</span> common_pathways,</span>
+<span id="cb210-10"><a href="#cb210-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">BMMC_Strength =</span> <span class="fu">pathway_strength</span>(cellchat_bmmc, common_pathways),</span>
+<span id="cb210-11"><a href="#cb210-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">CD34_Strength =</span> <span class="fu">pathway_strength</span>(cellchat_cd34, common_pathways),</span>
+<span id="cb210-12"><a href="#cb210-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">row.names     =</span> <span class="cn">NULL</span></span>
+<span id="cb210-13"><a href="#cb210-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb210-14"><a href="#cb210-14" aria-hidden="true" tabindex="-1"></a>common_pathway_strength<span class="sc">$</span>Total <span class="ot">&lt;-</span> <span class="fu">with</span>(common_pathway_strength, BMMC_Strength <span class="sc">+</span> CD34_Strength)</span>
+<span id="cb210-15"><a href="#cb210-15" aria-hidden="true" tabindex="-1"></a>common_pathway_strength <span class="ot">&lt;-</span> common_pathway_strength <span class="sc">%&gt;%</span> <span class="fu">arrange</span>(<span class="fu">desc</span>(Total))</span>
+<span id="cb210-16"><a href="#cb210-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb210-17"><a href="#cb210-17" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(common_pathway_strength)</span></code></pre></div>
+<pre><code>##     Pathway BMMC_Strength CD34_Strength     Total
+## 1       MIF     20.778923     6.0525955 26.831518
+## 2      CD99     11.589118     5.0553974 16.644516
+## 3    MHC-II     13.115591     1.4963622 14.611953
+## 4       APP      7.306862     4.8630772 12.169940
+## 5  GALECTIN      7.683475     2.5053015 10.188777
+## 6        MK      2.282923     5.1702259  7.453148
+## 7      SELL      2.728488     2.9937032  5.722191
+## 8  RESISTIN      3.472059     0.2227516  3.694811
+## 9    SELPLG      1.707704     0.1771181  1.884822
+## 10    ITGB2      1.263777     0.1359507  1.399727</code></pre>
 <h1 id="summary">11. Summary</h1>
 <p><strong>We performed single-cell RNA sequencing</strong> on four bone
 marrow samples, including two <strong>Bone Marrow Mononuclear Cells
@@ -4674,7 +4476,7 @@ pathways. Integrating <strong>multi-omics</strong>, such as
 would deepen insights into hematopoiesis, cellular interactions, and
 regulatory mechanisms.</p>
 <h1 id="session-info">Session Info</h1>
-<div class="sourceCode" id="cb190"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb190-1"><a href="#cb190-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div>
+<div class="sourceCode" id="cb212"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb212-1"><a href="#cb212-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div>
 <pre><code>## R version 4.0.5 (2021-03-31)
 ## Platform: x86_64-conda-linux-gnu (64-bit)
 ## Running under: Ubuntu 24.04.4 LTS

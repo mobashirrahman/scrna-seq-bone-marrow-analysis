@@ -2354,7 +2354,9 @@ We think selecting cluster 1 (high IL7R expression) as the root node provided a 
 
 ```{r}
 bmmc_seurat <- subset(merged_seurat_batch_corrected, subset = orig.ident == "BMMC")
-cd34_seurat <- subset(merged_seurat_batch_corrected, subset = orig.ident == "BMMC")
+cd34_seurat <- subset(merged_seurat_batch_corrected, subset = orig.ident == "CD34")
+
+cat("BMMC cells:", ncol(bmmc_seurat), "| CD34 cells:", ncol(cd34_seurat), "\n")
 ```
 
 
@@ -2369,8 +2371,13 @@ common_cell_types
 ```
 
 ```{r}
-bmmc_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "BMMC", common_cell_types])
-cd34_cell_types <- unique(merged_seurat_batch_corrected@meta.data[merged_seurat_batch_corrected@meta.data$orig.ident == "CD34", common_cell_types])
+# Task 10 restricts the analysis to cell types present in BOTH groups.
+# Verify that explicitly rather than assuming it.
+cat("Cell types in BMMC:", length(bmmc_cell_types),
+    "| in CD34:", length(cd34_cell_types),
+    "| common:", length(common_cell_types), "\n")
+cat("BMMC-only:", paste(setdiff(bmmc_cell_types, cd34_cell_types), collapse = ", "), "\n")
+cat("CD34-only:", paste(setdiff(cd34_cell_types, bmmc_cell_types), collapse = ", "), "\n")
 ```
 
 
@@ -2402,8 +2409,15 @@ cellchat_bmmc@DB <- CellChatDB
 cellchat_cd34@DB <- CellChatDB
 
 
-# Preprocess the expression data and compute communication probabilities
-for (cellchat in list(cellchat_bmmc, cellchat_cd34)) {
+# Preprocess the expression data and compute communication probabilities.
+# NOTE: `for (cellchat in list(...))` binds a COPY each iteration, so every
+# `cellchat <- ...` below would be discarded at the end of the iteration and the
+# named objects would keep only their @DB slot. We iterate over a named list and
+# write the processed object back so the inferred results actually persist.
+cellchat_list <- list(BMMC = cellchat_bmmc, CD34 = cellchat_cd34)
+
+for (grp in names(cellchat_list)) {
+  cellchat <- cellchat_list[[grp]]
   
   tryCatch({
     print("Subsetting data...")
@@ -2526,52 +2540,81 @@ for (cellchat in list(cellchat_bmmc, cellchat_cd34)) {
   }, error = function(e) {
     cat("Error in creating heatmap:", e$message, "\n")
   })
+
+  # persist the fully-processed object for this group
+  cellchat_list[[grp]] <- cellchat
 }
 
+# recover the processed objects under their original names
+cellchat_bmmc <- cellchat_list$BMMC
+cellchat_cd34 <- cellchat_list$CD34
+
 print("Process completed for all cellchat objects.")
+
+# sanity check: the inference must have persisted
+stopifnot(!is.null(cellchat_bmmc@net$count), !is.null(cellchat_cd34@net$count))
+cat("BMMC inferred pathways:", length(cellchat_bmmc@netP$pathways),
+    "| CD34 inferred pathways:", length(cellchat_cd34@netP$pathways), "\n")
 
 ```
 ## Common pathway
 
 ```{r}
-# Get the signaling pathways in each group
-pathways_bmmc <- cellchat_bmmc@DB[["interaction"]][["pathway_name"]]
-pathways_cd34 <- cellchat_cd34@DB[["interaction"]][["pathway_name"]]
+# Signalling pathways INFERRED FROM THE DATA.
+# Note: cellchat@DB holds the reference CellChatDB catalogue, which is identical
+# for both objects and would yield the full database rather than our results.
+# The significant, data-derived pathways live in @netP$pathways.
+pathways_bmmc <- cellchat_bmmc@netP$pathways
+pathways_cd34 <- cellchat_cd34@netP$pathways
 
-# Find the common pathways
 common_pathways <- intersect(pathways_bmmc, pathways_cd34)
+
+cat("Significant pathways in BMMC:", length(pathways_bmmc), "\n")
+cat("Significant pathways in CD34:", length(pathways_cd34), "\n")
+cat("Shared by both groups:       ", length(common_pathways), "\n\n")
 print(common_pathways)
+
+cat("\nBMMC-specific:\n"); print(setdiff(pathways_bmmc, pathways_cd34))
+cat("\nCD34-specific:\n"); print(setdiff(pathways_cd34, pathways_bmmc))
 ```
 
 
 ## Interaction and Interaction Strength
 
 ```{r}
-# Get the signaling pathways in each group
-pathways_bmmc <- cellchat_bmmc@DB[["interaction"]][["pathway_name"]]
-pathways_cd34 <- cellchat_cd34@DB[["interaction"]][["pathway_name"]]
-
-# Calculate the interaction frequency (assuming it's available as a count for each pathway)
-freq_bmmc <- table(pathways_bmmc)
-freq_cd34 <- table(pathways_cd34)
-
-# Find the common pathways
-common_pathways <- intersect(names(freq_bmmc), names(freq_cd34))
-
-# Create a data frame to store the pathway and interaction frequencies
-common_pathway_strength <- data.frame(
-  Pathway = common_pathways,
-  BMMC_Frequency = as.numeric(freq_bmmc[common_pathways]),
-  CD34_Frequency = as.numeric(freq_cd34[common_pathways]),
-  Average_Frequency = rowMeans(cbind(as.numeric(freq_bmmc[common_pathways]), as.numeric(freq_cd34[common_pathways])))
+# Aggregate number of interactions and interaction strength for each group.
+# @net$count = inferred interaction counts, @net$weight = interaction strength.
+interaction_summary <- data.frame(
+  Group               = c("BMMC", "CD34"),
+  Cell_Types          = c(nrow(cellchat_bmmc@net$count), nrow(cellchat_cd34@net$count)),
+  Total_Interactions  = c(sum(cellchat_bmmc@net$count),  sum(cellchat_cd34@net$count)),
+  Total_Strength      = c(sum(cellchat_bmmc@net$weight), sum(cellchat_cd34@net$weight)),
+  Signalling_Pathways = c(length(pathways_bmmc), length(pathways_cd34))
 )
+print(interaction_summary)
+```
 
-common_pathway_strength <- common_pathway_strength %>%
-  arrange(desc(Average_Frequency))
+Per-pathway communication strength for the pathways shared by both groups. Strength
+is the summed communication probability over all sender-receiver pairs in that pathway.
 
-# Display the table
+```{r}
+pathway_strength <- function(cc, paths) {
+  prob <- cc@netP$prob
+  vapply(paths, function(p) {
+    if (!is.null(prob) && p %in% dimnames(prob)[[3]]) sum(prob[, , p], na.rm = TRUE) else NA_real_
+  }, numeric(1))
+}
+
+common_pathway_strength <- data.frame(
+  Pathway       = common_pathways,
+  BMMC_Strength = pathway_strength(cellchat_bmmc, common_pathways),
+  CD34_Strength = pathway_strength(cellchat_cd34, common_pathways),
+  row.names     = NULL
+)
+common_pathway_strength$Total <- with(common_pathway_strength, BMMC_Strength + CD34_Strength)
+common_pathway_strength <- common_pathway_strength %>% arrange(desc(Total))
+
 print(common_pathway_strength)
-
 ```
 
 
