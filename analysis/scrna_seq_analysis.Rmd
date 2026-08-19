@@ -2397,10 +2397,22 @@ cellchat_cd34 <- createCellChat(object = cd34_seurat, group.by = "AssignedCellTy
 
 We chose the following pathway for visualisation.
 
-**Wnt Pathway**
+**MIF (Macrophage migration Inhibitory Factor)**
 
-*Why It’s Interesting*: The Wnt signaling pathway is essential for cell fate determination, stem cell renewal, and developmental processes. Dysregulation of Wnt signaling is implicated in a variety of cancers and degenerative diseases.
-*Research Relevance*: Crucial for understanding developmental biology and cancer, particularly for targeting cancer stem cells.
+*Why this pathway*: the task asks for a circle plot of one pathway **in each group**, so the
+pathway has to be significant in BMMC *and* CD34. MIF is the strongest such pathway in this
+dataset — it carries the highest summed communication probability of the ten shared
+pathways (BMMC 20.8, CD34 6.1; see the comparison table below).
+
+*Why it’s interesting*: MIF is a pleiotropic pro-inflammatory cytokine that signals through
+the CD74 receptor together with CD44 and the chemokine co-receptors CXCR2/CXCR4. Those
+receptors are broadly expressed across hematopoietic lineages, which is consistent with MIF
+being one of the few pathways active in both the mature (BMMC) and progenitor-enriched
+(CD34+) compartments.
+
+*Note*: an earlier version of this analysis visualised WNT. WNT is prominent in the CellChatDB
+reference catalogue but is **not** inferred as significant in either group here, so those plots
+produced no output. Selecting from the inferred pathways avoids that.
 
 ```{r}
 # Load the CellChat database for human
@@ -2502,7 +2514,11 @@ for (grp in names(cellchat_list)) {
     cat("Error in visualizing individual rows of the interaction matrix:", e$message, "\n")
   })
   
-  pathways.show <- c("WNT")
+  # Visualise a pathway that is actually significant for THIS group.
+  # MIF is the strongest pathway shared by BMMC and CD34; fall back to the
+  # group's own top pathway if it is somehow absent, so the plots always render.
+  pathways.show <- if ("MIF" %in% cellchat@netP$pathways) "MIF" else cellchat@netP$pathways[1]
+  cat("Group", grp, "- visualising pathway:", pathways.show, "\n")
   
   tryCatch({
     print("Creating hierarchy plot for specified pathways...")

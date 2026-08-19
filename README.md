@@ -155,6 +155,11 @@ and adhesion machinery of a mature immune compartment. Only two are CD34+-specif
 **NEGR** and **CDH**, both adhesion families, consistent with progenitors engaging a
 stromal niche rather than each other.
 
+MIF is also the pathway visualised in detail in the notebook, chosen precisely because
+it is significant in *both* groups — a comparison the analysis could not make while it was
+plotting WNT, which appears prominently in the CellChat reference database but is not
+inferred as significant in either group here.
+
 The per-pathway strengths sharpen the contrast. **MHC-II** signalling is roughly
 nine-fold stronger in BMMC (13.1 vs 1.5), as expected when professional
 antigen-presenting cells are depleted by CD34+ selection. The one pathway that runs
